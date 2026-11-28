@@ -3,6 +3,7 @@
 
 package dev.vulnlog.lib.codec.impact
 
+import dev.vulnlog.lib.codec.readOrUpdateGolden
 import dev.vulnlog.lib.core.filter.ResolvedFilter
 import dev.vulnlog.lib.core.reporting.ImpactReport
 import dev.vulnlog.lib.model.Disposition
@@ -12,46 +13,36 @@ import dev.vulnlog.lib.model.ReporterType
 import dev.vulnlog.lib.model.Severity
 import dev.vulnlog.lib.model.Tag
 import dev.vulnlog.lib.model.VerdictKind
+import dev.vulnlog.lib.model.VexJustification
 import dev.vulnlog.lib.model.VulnId
 import dev.vulnlog.lib.model.reporting.Impact
 import dev.vulnlog.lib.model.reporting.ImpactEntry
 import dev.vulnlog.lib.model.reporting.WorkState
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import java.nio.file.Files
-import java.nio.file.Path
 import java.time.Instant
 
-private const val GOLDEN_RESOURCE = "/report/golden-vulnlog-report-simple.html"
-private val GOLDEN_SOURCE: Path = Path.of("src/test/resources/report/golden-vulnlog-report-simple.html")
-
+/** Pins the bytes of every view of one report. The JSON is an API, so a changed golden JSON is a changed contract. */
 class ImpactReportGoldenTest :
     FunSpec({
         test("matches golden HTML snapshot") {
-            val actual = ImpactReportEncoder.encode(goldenFixture())
+            val actual = ImpactReportEncoder.encodeToHtml(goldenFixture())
 
-            if (shouldUpdateGolden()) {
-                Files.createDirectories(GOLDEN_SOURCE.parent)
-                Files.writeString(GOLDEN_SOURCE, actual)
-                println("Golden HTML updated at $GOLDEN_SOURCE")
-                return@test
-            }
+            actual shouldBe readOrUpdateGolden("golden-vulnlog-report-simple.html", actual)
+        }
 
-            val expected =
-                ImpactReportGoldenTest::class.java
-                    .getResourceAsStream(GOLDEN_RESOURCE)
-                    ?.bufferedReader()
-                    ?.use { it.readText() }
-                    ?: error(
-                        "Golden HTML missing at classpath $GOLDEN_RESOURCE. " +
-                            "Run with UPDATE_GOLDEN=1 to create it.",
-                    )
+        test("matches golden JSON snapshot") {
+            val actual = ImpactReportEncoder.encodeToJson(goldenFixture())
 
-            actual shouldBe expected
+            actual shouldBe readOrUpdateGolden("golden-impact-report.json", actual)
+        }
+
+        test("matches golden table snapshot") {
+            val actual = ImpactReportEncoder.encodeToTable(goldenFixture(), TextLayout.PLAIN)
+
+            actual shouldBe readOrUpdateGolden("golden-impact-report-table.txt", actual)
         }
     })
-
-private fun shouldUpdateGolden(): Boolean = System.getenv("UPDATE_GOLDEN") in listOf("1", "true")
 
 private fun goldenFixture() =
     ImpactReport(
@@ -61,7 +52,7 @@ private fun goldenFixture() =
                 ImpactEntry(
                     primaryId = VulnId.Cve("CVE-2026-1111"),
                     state = WorkState.OPEN,
-                    ids = setOf(VulnId.Cve("CVE-2026-1111"), VulnId.Ghsa("GHSA-aaaa-bbbb-cccc")),
+                    aliases = setOf(VulnId.Ghsa("GHSA-aaaa-bbbb-cccc")),
                     shortDescription = "Critical RCE in example-lib",
                     impact = Impact.Affected(Severity.CRITICAL),
                     disposition = Disposition.WILL_FIX,
@@ -72,9 +63,9 @@ private fun goldenFixture() =
                 ImpactEntry(
                     primaryId = VulnId.Cve("CVE-2026-2222"),
                     state = WorkState.NOT_APPLICABLE,
-                    ids = setOf(VulnId.Cve("CVE-2026-2222")),
+                    aliases = emptySet(),
                     shortDescription = null,
-                    impact = Impact.NotAffected("vulnerable code not in execute path"),
+                    impact = Impact.NotAffected(VexJustification.VULNERABLE_CODE_NOT_IN_EXECUTE_PATH),
                     disposition = null,
                     analysis = null,
                     reportFor = setOf(Release("1.1.0")),
@@ -83,7 +74,7 @@ private fun goldenFixture() =
                 ImpactEntry(
                     primaryId = VulnId.Cve("CVE-2026-3333"),
                     state = WorkState.RESOLVED,
-                    ids = setOf(VulnId.Cve("CVE-2026-3333")),
+                    aliases = emptySet(),
                     shortDescription = "DoS via large payload",
                     impact = Impact.Affected(Severity.MEDIUM),
                     disposition = null,
@@ -94,7 +85,7 @@ private fun goldenFixture() =
                 ImpactEntry(
                     primaryId = VulnId.Cve("CVE-2026-4444"),
                     state = WorkState.ACCEPTED,
-                    ids = setOf(VulnId.Cve("CVE-2026-4444")),
+                    aliases = emptySet(),
                     shortDescription = "Prototype pollution in a build-time helper",
                     impact = Impact.Affected(Severity.HIGH),
                     disposition = Disposition.WONT_FIX,
@@ -105,7 +96,7 @@ private fun goldenFixture() =
                 ImpactEntry(
                     primaryId = VulnId.Cve("CVE-2026-5555"),
                     state = WorkState.UNDER_INVESTIGATION,
-                    ids = setOf(VulnId.Cve("CVE-2026-5555")),
+                    aliases = emptySet(),
                     shortDescription = "Unbounded recursion in the XML parser",
                     impact = Impact.Unknown,
                     disposition = null,

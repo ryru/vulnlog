@@ -4,12 +4,16 @@
 package dev.vulnlog.cli.shell
 
 import com.github.ajalt.clikt.testing.test
+import com.github.ajalt.mordant.rendering.AnsiLevel
 import dev.vulnlog.lib.fixtures.ValidationDocuments
 import dev.vulnlog.lib.fixtures.vulnlogDocument
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
+import kotlin.io.path.readText
 
 private val AFFECTED_VERDICT =
     """
@@ -30,9 +34,6 @@ private val WILL_FIX_VERDICT =
     |    severity: high
     |    disposition: will fix
     """.trimMargin()
-
-/** Clikt wraps option help to the terminal width, and the wrap points shift as flags are added. */
-private fun unwrapped(help: String): String = help.replace(Regex("\\s+"), " ")
 
 class ImpactReportCommandTest :
     FunSpec({
@@ -89,6 +90,120 @@ class ImpactReportCommandTest :
                         html shouldContain "CVE-2026-1234"
                     }
                 }
+            }
+        }
+
+        context("output") {
+
+            test("writes HTML to vulnlog-impact-report.html in the current directory when no output is given") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    withTempDir(prefix = "impact-cwd") { cwd ->
+                        val result = withCwd(cwd) { ImpactReportCommand().test(input.absolutePath) }
+
+                        result.statusCode shouldBe 0
+                        result.stdout shouldBe ""
+                        cwd.resolve("vulnlog-impact-report.html").readText() shouldContain "<!DOCTYPE html>"
+                    }
+                }
+            }
+
+            test("writes JSON to stdout when no output is given") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --format json")
+
+                    result.statusCode shouldBe 0
+                    result.stdout shouldStartWith "{"
+                    result.stdout shouldContain "CVE-2026-1234"
+                    result.stderr shouldNotContain "Wrote: "
+                }
+            }
+
+            test("writes the plain table to stdout when no output is given and stdout is no terminal") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --format table")
+
+                    result.statusCode shouldBe 0
+                    result.stdout shouldStartWith "Vulnerability Impact Report: "
+                    result.stdout shouldContain "│ CVE-2026-1234"
+                    result.stdout
+                        .lines()
+                        .first { it.startsWith("┌") }
+                        .length shouldBe 120
+                    result.stdout shouldNotContain "\u001B["
+                    result.stdout shouldEndWith "┘\n"
+                    result.stderr shouldNotContain "Wrote: "
+                }
+            }
+
+            test("fits the table to the terminal width and colors it when stdout is a terminal") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result =
+                        ImpactReportCommand().test(
+                            "${input.absolutePath} --format table",
+                            ansiLevel = AnsiLevel.ANSI16,
+                            width = 90,
+                            outputInteractive = true,
+                        )
+
+                    val plain = result.stdout.replace(Regex("\u001B\\[[0-9;]*m"), "")
+
+                    result.statusCode shouldBe 0
+                    plain.lines().first { it.startsWith("┌") }.length shouldBe 90
+                    result.stdout shouldContain "\u001B["
+                }
+            }
+
+            test("writes the plain table to the output file, also when stdout is a terminal") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    withTempFile(prefix = "report", suffix = ".txt") { output ->
+                        val result =
+                            ImpactReportCommand().test(
+                                "${input.absolutePath} --format table -o ${output.absolutePath}",
+                                ansiLevel = AnsiLevel.ANSI16,
+                                width = 90,
+                                outputInteractive = true,
+                            )
+
+                        val table = output.readText()
+
+                        result.statusCode shouldBe 0
+                        table shouldNotContain "\u001B["
+                        table.lines().first { it.startsWith("┌") }.length shouldBe 120
+                        table shouldEndWith "┘\n"
+                    }
+                }
+            }
+
+            test("writes JSON to the output file when one is given") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    withTempFile(prefix = "report", suffix = ".json") { output ->
+                        val result =
+                            ImpactReportCommand().test("${input.absolutePath} --format json -o ${output.absolutePath}")
+
+                        result.statusCode shouldBe 0
+                        result.stdout shouldBe ""
+                        result.stderr shouldContain "Wrote: "
+                        output.readText() shouldStartWith "{"
+                    }
+                }
+            }
+
+            test("writes HTML to stdout when the output is '-'") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} -o -")
+
+                    result.statusCode shouldBe 0
+                    result.stdout shouldContain "<!DOCTYPE html>"
+                    result.stderr shouldNotContain "Wrote: "
+                }
+            }
+
+            test("names the default of each format in the help text") {
+                val result = ImpactReportCommand().test("--help")
+
+                unwrapped(result.stdout) shouldContain
+                    "Defaults to vulnlog-impact-report.html in the current directory for html, " +
+                    "and to stdout for json and table."
             }
         }
 
@@ -361,6 +476,56 @@ class ImpactReportCommandTest :
                 val result = ImpactReportCommand().test("--help")
 
                 unwrapped(result.stdout) shouldContain "Supported dispositions: will fix, wont fix"
+            }
+        }
+
+        context("vuln-id filter") {
+
+            test("fails on an ID that no input holds") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --vuln-id CVE-2099-0001")
+
+                    result.statusCode shouldBe ExitCode.INVALID_FLAG_VALUE.code
+                    result.stderr shouldContain "Vulnerability ID not found: CVE-2099-0001"
+                    result.stderr shouldNotContain "dev.vulnlog"
+                }
+            }
+
+            test("reports only the requested ID, compared without case") {
+                withTempFile(prefix = "vulnlog-1x", content = vulnlogDocument(vulnId = "CVE-2026-1234")) { f1 ->
+                    withTempFile(prefix = "vulnlog-2x", content = vulnlogDocument(vulnId = "CVE-2026-5678")) { f2 ->
+                        val args = "${f1.absolutePath} ${f2.absolutePath} --format json --vuln-id cve-2026-5678"
+
+                        val result = ImpactReportCommand().test(args)
+
+                        result.statusCode shouldBe 0
+                        result.stdout shouldContain "\"primary_id\" : \"CVE-2026-5678\""
+                        result.stdout shouldNotContain "\"primary_id\" : \"CVE-2026-1234\""
+                    }
+                }
+            }
+
+            test("repeating the flag selects the union of both IDs") {
+                withTempFile(prefix = "vulnlog-1x", content = vulnlogDocument(vulnId = "CVE-2026-1234")) { f1 ->
+                    withTempFile(prefix = "vulnlog-2x", content = vulnlogDocument(vulnId = "CVE-2026-5678")) { f2 ->
+                        val args =
+                            "${f1.absolutePath} ${f2.absolutePath} --format json " +
+                                "--vuln-id CVE-2026-5678 --vuln-id CVE-2026-1234"
+
+                        val result = ImpactReportCommand().test(args)
+
+                        result.statusCode shouldBe 0
+                        result.stdout shouldContain "\"primary_id\" : \"CVE-2026-1234\""
+                        result.stdout shouldContain "\"primary_id\" : \"CVE-2026-5678\""
+                    }
+                }
+            }
+
+            test("says in the help text that an alias matches too") {
+                val result = ImpactReportCommand().test("--help")
+
+                unwrapped(result.stdout) shouldContain
+                    "Filter on vulnerability ID, matching the ID or an alias of an entry."
             }
         }
 

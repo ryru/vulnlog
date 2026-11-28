@@ -3,7 +3,14 @@
 
 package dev.vulnlog.lib.app
 
+import dev.vulnlog.lib.app.report.ImpactReportFilterRejected
+import dev.vulnlog.lib.app.report.ImpactReportFormat
+import dev.vulnlog.lib.app.report.ImpactReportOutcome
+import dev.vulnlog.lib.app.report.ImpactReportProjectsDiffer
+import dev.vulnlog.lib.app.report.ImpactReportRequest
+import dev.vulnlog.lib.app.report.generateImpactReport
 import dev.vulnlog.lib.codec.impact.ImpactReportEncoder
+import dev.vulnlog.lib.codec.impact.TextLayout
 import dev.vulnlog.lib.core.filter.FilterProblem
 import dev.vulnlog.lib.core.filter.FilterRequest
 import dev.vulnlog.lib.core.filter.ResolvedFilter
@@ -66,8 +73,9 @@ private fun loaded(
 private fun generate(
     vararg projects: ValidVulnlogProject,
     filter: FilterRequest = FilterRequest(),
+    format: ImpactReportFormat = ImpactReportFormat.HTML,
 ): ImpactReportOutcome =
-    generateImpactReport(projects.toList(), ImpactReportRequest(filter, GENERATED_AT, "1.2.3-test"))
+    generateImpactReport(projects.toList(), ImpactReportRequest(filter, GENERATED_AT, "1.2.3-test", format))
 
 private fun ImpactReportOutcome.generated(): ImpactReportOutcome.Generated = shouldBeInstanceOf()
 
@@ -95,7 +103,22 @@ class GenerateImpactReportTest :
             outcome.report.vulnlogVersion shouldBe "1.2.3-test"
             outcome.report.filter shouldBe ResolvedFilter(releases = setOf(release("1.0.0")))
             outcome.report.asOf shouldBe release("1.0.0")
-            outcome.content shouldBe ImpactReportEncoder.encode(outcome.report)
+            outcome.content shouldBe ImpactReportEncoder.encodeToHtml(outcome.report)
+        }
+
+        test("encodes the report in the requested format") {
+            val project = loaded(fileWith("CVE-2026-0001"))
+
+            val outcomes = ImpactReportFormat.entries.associateWith { generate(project, format = it).generated() }
+
+            outcomes.mapValues { it.value.content } shouldBe
+                outcomes.mapValues { (format, outcome) ->
+                    when (format) {
+                        ImpactReportFormat.HTML -> ImpactReportEncoder.encodeToHtml(outcome.report)
+                        ImpactReportFormat.JSON -> ImpactReportEncoder.encodeToJson(outcome.report)
+                        ImpactReportFormat.TABLE -> ImpactReportEncoder.encodeToTable(outcome.report, TextLayout.PLAIN)
+                    }
+                }
         }
 
         test("filters each file before merging") {
@@ -105,6 +128,21 @@ class GenerateImpactReportTest :
             val outcome = generate(notAffected, affected, filter = FilterRequest(states = setOf("open"))).generated()
 
             outcome.report.entries.map { it.primaryId } shouldContainExactly listOf(cve("CVE-2026-0002"))
+        }
+
+        test("reports only the requested IDs, an ID that one of several files holds being enough") {
+            val frontend = loaded(fileWith("CVE-2026-0001"), "frontend.vl.yaml")
+            val backend = loaded(fileWith("CVE-2026-0002"), "backend.vl.yaml")
+
+            val outcome =
+                generate(
+                    frontend,
+                    backend,
+                    filter = FilterRequest(vulnIds = setOf("cve-2026-0002")),
+                ).generated()
+
+            outcome.report.entries.map { it.primaryId } shouldContainExactly listOf(cve("CVE-2026-0002"))
+            outcome.report.filter shouldBe ResolvedFilter(vulnIds = setOf(cve("CVE-2026-0002")))
         }
 
         test("as of the deployed release, a fix that ships later still reads as open") {
@@ -122,7 +160,7 @@ class GenerateImpactReportTest :
 
             val outcome = generate(acme, otherProject, filter = FilterRequest(reporter = "bogus"))
 
-            outcome shouldBe ProjectsDiffer(listOf(ACME, other))
+            outcome shouldBe ImpactReportProjectsDiffer(listOf(ACME, other))
         }
 
         test("rejects every bad filter value at once") {
@@ -131,7 +169,7 @@ class GenerateImpactReportTest :
             val outcome = generate(project, filter = FilterRequest(reporter = "bogus", states = setOf("later")))
 
             outcome shouldBe
-                FilterRejected(
+                ImpactReportFilterRejected(
                     listOf(FilterProblem.UnknownReporter("bogus"), FilterProblem.UnknownStates(listOf("later"))),
                 )
         }

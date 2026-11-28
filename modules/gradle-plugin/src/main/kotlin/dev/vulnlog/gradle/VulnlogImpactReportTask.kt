@@ -8,9 +8,10 @@ import dev.vulnlog.gradle.internal.log
 import dev.vulnlog.gradle.internal.vulnlogFileInputs
 import dev.vulnlog.gradle.internal.writeOrFail
 import dev.vulnlog.gradle.validation.validateInputOrFail
-import dev.vulnlog.lib.app.ImpactReportOutcome
-import dev.vulnlog.lib.app.ImpactReportRequest
-import dev.vulnlog.lib.app.generateImpactReport
+import dev.vulnlog.lib.app.report.ImpactReportFormat
+import dev.vulnlog.lib.app.report.ImpactReportOutcome
+import dev.vulnlog.lib.app.report.ImpactReportRequest
+import dev.vulnlog.lib.app.report.generateImpactReport
 import dev.vulnlog.lib.core.filter.FilterRequest
 import dev.vulnlog.lib.io.writeOutput
 import dev.vulnlog.lib.render.Message
@@ -40,6 +41,9 @@ abstract class VulnlogImpactReportTask : DefaultTask() {
     abstract val files: ConfigurableFileCollection
 
     @get:Input
+    abstract val format: Property<String>
+
+    @get:Input
     @get:Optional
     abstract val reporter: Property<String>
 
@@ -59,6 +63,9 @@ abstract class VulnlogImpactReportTask : DefaultTask() {
     @get:Input
     abstract val dispositions: SetProperty<String>
 
+    @get:Input
+    abstract val vulnIds: SetProperty<String>
+
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
 
@@ -75,9 +82,11 @@ abstract class VulnlogImpactReportTask : DefaultTask() {
                         states = states.get(),
                         verdicts = verdicts.get(),
                         dispositions = dispositions.get(),
+                        vulnIds = vulnIds.get(),
                     ),
                 generatedAt = Instant.now(),
                 vulnlogVersion = BuildInfo.VERSION,
+                format = ImpactReportFormat.fromToken(format.get()),
             )
 
         val outcome = generateImpactReport(projects, request)

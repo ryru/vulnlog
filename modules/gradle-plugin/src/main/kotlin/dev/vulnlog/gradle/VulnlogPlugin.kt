@@ -3,7 +3,8 @@
 
 package dev.vulnlog.gradle
 
-import dev.vulnlog.lib.app.ChangelogFormatRequest
+import dev.vulnlog.lib.app.report.ChangelogFormat
+import dev.vulnlog.lib.app.report.ImpactReportFormat
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.RegularFile
@@ -54,19 +55,23 @@ class VulnlogPlugin : Plugin<Project> {
         }
 
         project.tasks.register("vulnlogImpactReport", VulnlogImpactReportTask::class.java) { task ->
-            task.description = "Generate an HTML impact report."
+            task.description = "Generate an impact report as HTML, JSON or a table."
             task.group = "vulnlog"
             task.files.from(extension.files)
+            task.format.convention(
+                extension.report.impact.format
+                    .orElse(ImpactReportFormat.HTML.token),
+            )
             task.reporter.convention(extension.report.impact.reporter)
             task.asOf.convention(extension.report.impact.asOf)
             task.tags.convention(extension.report.impact.tags)
             task.states.convention(extension.report.impact.states)
             task.verdicts.convention(extension.report.impact.verdicts)
             task.dispositions.convention(extension.report.impact.dispositions)
+            task.vulnIds.convention(extension.report.impact.vulnIds)
             task.outputFile.convention(
-                extension.report.impact.outputFile.orElse(
-                    project.layout.buildDirectory.file("vulnlog/vulnlog-impact-report.html"),
-                ),
+                extension.report.impact.outputFile
+                    .orElse(task.format.map { token -> project.impactReportFile(token) }),
             )
         }
 
@@ -75,7 +80,7 @@ class VulnlogPlugin : Plugin<Project> {
             task.description = "Report which vulnerabilities each release fixed."
             task.group = "vulnlog"
             task.files.from(extension.files)
-            task.format.convention(changelog.format.orElse("text"))
+            task.format.convention(changelog.format.orElse(ChangelogFormat.TEXT.token))
             task.brief.convention(changelog.brief.orElse(false))
             task.fixedIn.convention(changelog.fixedIn)
             task.reporter.convention(changelog.reporter)
@@ -112,7 +117,13 @@ class VulnlogPlugin : Plugin<Project> {
 /** Default report location, named after the format so the extension always matches the content. */
 private fun Project.changelogReportFile(formatToken: String): RegularFile =
     layout.buildDirectory
-        .file("vulnlog/vulnlog-changelog.${ChangelogFormatRequest.fromToken(formatToken).fileExtension}")
+        .file("vulnlog/vulnlog-changelog.${ChangelogFormat.fromToken(formatToken).fileExtension}")
+        .get()
+
+/** Default report location, named after the format so the extension always matches the content. */
+private fun Project.impactReportFile(formatToken: String): RegularFile =
+    layout.buildDirectory
+        .file("vulnlog/vulnlog-impact-report.${ImpactReportFormat.fromToken(formatToken).fileExtension}")
         .get()
 
 private fun Project.propertyOrNull(name: String): String? = providers.gradleProperty(name).orNull

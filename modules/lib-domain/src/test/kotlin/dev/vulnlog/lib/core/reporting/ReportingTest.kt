@@ -36,8 +36,8 @@ private fun collected(vulnerability: VulnerabilityEntry): ImpactEntry =
 private fun impactEntry(
     primaryId: VulnId = cve1,
     state: WorkState = WorkState.OPEN,
-    ids: Set<VulnId> = setOf(primaryId),
-    impact: Impact = Impact.NotAffected("vulnerable code not in execute path"),
+    aliases: Set<VulnId> = emptySet(),
+    impact: Impact = Impact.NotAffected(VexJustification.VULNERABLE_CODE_NOT_IN_EXECUTE_PATH),
     disposition: Disposition? = null,
     analysis: String? = "not affected",
     reportFor: Set<Release> = setOf(releaseV1),
@@ -46,7 +46,7 @@ private fun impactEntry(
 ) = ImpactEntry(
     primaryId = primaryId,
     state = state,
-    ids = ids,
+    aliases = aliases,
     shortDescription = shortDescription,
     impact = impact,
     disposition = disposition,
@@ -66,7 +66,7 @@ class ReportingTest :
                 val entry = collected(vulnerability)
 
                 entry.primaryId shouldBe cve1
-                entry.ids shouldBe setOf(ghsa1)
+                entry.aliases shouldBe setOf(ghsa1)
             }
 
             test("takes the fix release from the resolution, and none without one") {
@@ -93,7 +93,7 @@ class ReportingTest :
 
                 val entry = collected(vulnerability(id = cve1, verdict = Verdict.NotAffected(justification)))
 
-                entry.impact shouldBe Impact.NotAffected(justification.value)
+                entry.impact shouldBe Impact.NotAffected(justification)
                 entry.disposition.shouldBeNull()
             }
 
@@ -111,9 +111,9 @@ class ReportingTest :
             test("merges the rows of one vulnerability, uniting aliases, releases and fixes") {
                 val entries =
                     listOf(
-                        impactEntry(ids = setOf(cve1), reportFor = setOf(releaseV1), fixedIn = setOf(releaseV1)),
-                        impactEntry(ids = setOf(cve1, ghsa1), reportFor = setOf(releaseV2), fixedIn = setOf(releaseV2)),
-                        impactEntry(ids = setOf(cve1), reportFor = setOf(releaseV3), fixedIn = setOf(releaseV3)),
+                        impactEntry(reportFor = setOf(releaseV1), fixedIn = setOf(releaseV1)),
+                        impactEntry(aliases = setOf(ghsa1), reportFor = setOf(releaseV2), fixedIn = setOf(releaseV2)),
+                        impactEntry(reportFor = setOf(releaseV3), fixedIn = setOf(releaseV3)),
                     )
 
                 val merged = mergeImpactEntries(entries)
@@ -121,7 +121,7 @@ class ReportingTest :
                 merged shouldContainExactly
                     listOf(
                         impactEntry(
-                            ids = setOf(cve1, ghsa1),
+                            aliases = setOf(ghsa1),
                             reportFor = setOf(releaseV1, releaseV2, releaseV3),
                             fixedIn = setOf(releaseV1, releaseV2, releaseV3),
                         ),
