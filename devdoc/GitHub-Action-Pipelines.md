@@ -17,6 +17,7 @@ and what you keep up by hand: repository settings, pinned versions, and conventi
 The workflows share these parts:
 
 - [`build-native.yaml`](../.github/workflows/build-native.yaml) builds the native image. CI and the release call it.
+  On Linux it also runs the binary once, because a successful build doesn't prove that it runs.
 - [`setup-jvm`](../.github/actions/setup-jvm/action.yml) installs Java 21 to run Gradle. The build itself compiles
   with the Java 25 toolchain.
 - [`build-docs`](../.github/actions/build-docs/action.yml) builds the docs site and fails if the search is missing.
@@ -31,6 +32,7 @@ CI never publishes anything.
   passed. You can add or rename CI jobs without touching the branch rules.
 - On pull requests, `native-image` and `docs` run only when the PR changes relevant files. The `detect-changes` job
   lists them.
+- `native-image` builds for Linux x64 and Linux ARM64. The release doesn't publish the ARM64 binary yet.
 - On pull requests, `docs` builds the PR's own docs with `antora-local-playbook.yml` and fails on errors such as a
   broken xref. On `main`, it builds the published site from the release branches with `antora-playbook.yml`.
 - The DCO check skips Dependabot PRs, because bot commits carry no sign-off.
@@ -97,6 +99,9 @@ zizmor checks most of these on every change to `.github/`:
 
 Dependabot doesn't bump these versions, so bump them yourself:
 
+- The Ubuntu version of the native builds, `ubuntu-26.04` in `ci.yaml` and `release.yaml`, and `ubuntu-26.04-arm` in
+  `ci.yaml`, when a newer LTS is out. The binaries link against the glibc of the build system, so check that they
+  still run on the systems you support.
 - `VULNLOG_VERSION` in `security.yml`, after each release.
 - actionlint in `lint-workflows.yaml`, now and then.
 - zizmor in `lint-workflows.yaml`, now and then. A new release can add audits, so expect new findings.
