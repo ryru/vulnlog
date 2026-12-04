@@ -102,6 +102,12 @@ It shows:
 * A summary with the total number of entries, the number in each state, the severities of the _Open_ (state `open`) and _Accepted_ (state `accepted`) entries, and the number by ecosystem and by reporter, counted as in the table report.
 * A table with a row for each entry: its IDs, its state, the details (verdict, severity, disposition, justification, name, description, packages, tags, reports, analysis with its date, and resolution), and the affected releases.
 
+Each ID links to its public advisory: a CVE to the NVD, a GHSA ID to GitHub, a RUSTSEC ID to the RustSec database, and a Snyk ID to Snyk.
+
+Above the table, buttons for each ecosystem and tag narrow the table without running the command again.
+Like the filter options, an entry must match one of the selected values of each group.
+The summary then counts only the entries shown.
+
 This is the report for `acme-shop.vl.yaml` without filters:
 
 image::impact-report.png["The impact report of Acme Shop. The About and Summary boxes are above a table with one row for each of the six vulnerabilities. Select the image to open it in full size.",link=self]

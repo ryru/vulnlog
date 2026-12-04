@@ -341,6 +341,76 @@
             cursor: help;
         }
 
+        .col-ids a {
+            color: var(--vl-link);
+            text-decoration: none;
+        }
+
+        .col-ids a:hover,
+        .col-ids a:focus-visible {
+            text-decoration: underline;
+        }
+
+        .filter-bar {
+            margin: 0 0 1rem;
+            font-size: 0.875rem;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 0.35rem;
+            margin: 0 0 0.4rem;
+        }
+
+        .filter-group-label {
+            font-weight: 600;
+            color: var(--vl-text-secondary);
+            min-width: 6rem;
+        }
+
+        .chip {
+            font: inherit;
+            font-size: 0.8125rem;
+            padding: 0.1rem 0.6rem;
+            border: 1px solid var(--vl-border);
+            border-radius: 1rem;
+            background: var(--vl-bg);
+            color: var(--vl-text);
+            cursor: pointer;
+        }
+
+        .chip:hover {
+            background: var(--vl-hover);
+        }
+
+        .chip:focus-visible {
+            outline: 2px solid var(--vl-focus);
+            outline-offset: 2px;
+        }
+
+        .chip[aria-pressed="true"] {
+            background: var(--vl-link);
+            border-color: var(--vl-link);
+            color: var(--vl-bg);
+        }
+
+        .chip-count {
+            margin-left: 0.3rem;
+            opacity: 0.75;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .chip-clear {
+            border-style: dashed;
+        }
+
+        .filter-status {
+            margin: 0.25rem 0 0;
+            color: var(--vl-text-secondary);
+        }
+
         .releases-fixed {
             display: block;
             margin-top: 0.25rem;
@@ -509,6 +579,10 @@
                 font-size: 7.5pt;
             }
 
+            .filter-group {
+                display: none;
+            }
+
             footer {
                 border-top-color: #888888;
                 margin-top: 1rem;
@@ -540,6 +614,11 @@
                     <div id="counts-rows"></div>
                 </div>
             </div>
+        </section>
+
+        <section class="filter-bar" id="filter-bar" aria-label="Narrow the table" hidden>
+            <div id="filter-groups"></div>
+            <p class="filter-status" id="filter-status" aria-live="polite"></p>
         </section>
 
         <section class="table-region" aria-labelledby="vulns-heading">
@@ -598,6 +677,14 @@
             'low': 'Low: Minimal impact or difficult to exploit.'
         };
 
+        // The public advisory of each ID prefix the Vulnlog schema allows. Any other ID stays plain text.
+        var ADVISORY_URLS = [
+            {prefix: 'CVE-', url: 'https://nvd.nist.gov/vuln/detail/'},
+            {prefix: 'GHSA-', url: 'https://github.com/advisories/'},
+            {prefix: 'RUSTSEC-', url: 'https://rustsec.org/advisories/', suffix: '.html'},
+            {prefix: 'SNYK-', url: 'https://security.snyk.io/vuln/'}
+        ];
+
         var d = VULNLOG_DATA;
 
         document.title = d.project.name + ' · Vulnlog Report';
@@ -620,7 +707,151 @@
         }
 
         renderSummary(d.entries);
-        renderRows(d.entries, cols);
+        var rowEls = renderRows(d.entries, cols);
+        var noMatchRow = buildNoMatchRow(cols.length);
+        var selection = {ecosystems: [], tags: []};
+        renderFilterBar(d.entries);
+
+        // Like the CLI filters: any selected value of one group matches, and the groups combine.
+        function matchesSelection(e) {
+            var ecosystems = (e.packages || []).map(function (p) {
+                return p.ecosystem;
+            });
+            return matchesAny(selection.ecosystems, ecosystems) && matchesAny(selection.tags, e.tags || []);
+        }
+
+        function matchesAny(selected, values) {
+            return selected.length === 0 || values.some(function (v) {
+                return selected.indexOf(v) !== -1;
+            });
+        }
+
+        function applySelection() {
+            var visible = d.entries.filter(function (e, i) {
+                var match = matchesSelection(e);
+                rowEls[i].hidden = !match;
+                return match;
+            });
+            noMatchRow.hidden = visible.length > 0;
+            // The summary always describes the rows on screen.
+            renderSummary(visible);
+            renderFilterStatus(visible.length);
+            document.querySelectorAll('#filter-groups .chip[data-group]').forEach(function (chip) {
+                var selected = selection[chip.getAttribute('data-group')];
+                chip.setAttribute('aria-pressed', String(selected.indexOf(chip.getAttribute('data-value')) !== -1));
+            });
+            document.getElementById('filter-clear').hidden = selectionSize() === 0;
+        }
+
+        function selectionSize() {
+            return selection.ecosystems.length + selection.tags.length;
+        }
+
+        function renderFilterStatus(visibleCount) {
+            var status = document.getElementById('filter-status');
+            if (selectionSize() === 0) {
+                status.textContent = '';
+                return;
+            }
+            var parts = [];
+            if (selection.ecosystems.length > 0) parts.push('ecosystem ' + selection.ecosystems.join(', '));
+            if (selection.tags.length > 0) parts.push('tags ' + selection.tags.join(', '));
+            status.textContent = 'Showing ' + visibleCount + ' of ' + d.entries.length + ' entries, ' +
+                parts.join('; ') + '.';
+        }
+
+        function renderFilterBar(entries) {
+            var groups = document.getElementById('filter-groups');
+            var ecosystemCounts = countValues(entries, function (e) {
+                return (e.packages || []).map(function (p) {
+                    return p.ecosystem;
+                });
+            });
+            var tagCounts = countValues(entries, function (e) {
+                return e.tags || [];
+            });
+            var shown = 0;
+            if (Object.keys(ecosystemCounts).length > 0) {
+                groups.appendChild(buildFilterGroup('Ecosystem', 'ecosystems', ecosystemCounts));
+                shown++;
+            }
+            if (Object.keys(tagCounts).length > 0) {
+                groups.appendChild(buildFilterGroup('Tags', 'tags', tagCounts));
+                shown++;
+            }
+            if (shown === 0) return;
+            var clear = document.createElement('button');
+            clear.type = 'button';
+            clear.id = 'filter-clear';
+            clear.className = 'chip chip-clear';
+            clear.textContent = 'Show all';
+            clear.hidden = true;
+            clear.addEventListener('click', function () {
+                selection.ecosystems = [];
+                selection.tags = [];
+                applySelection();
+            });
+            groups.lastChild.appendChild(clear);
+            document.getElementById('filter-bar').hidden = false;
+        }
+
+        // How many entries have each value. An entry with a value twice counts once.
+        function countValues(entries, valuesFn) {
+            var counts = {};
+            entries.forEach(function (e) {
+                valuesFn(e).filter(function (v, i, all) {
+                    return all.indexOf(v) === i;
+                }).forEach(function (v) {
+                    counts[v] = (counts[v] || 0) + 1;
+                });
+            });
+            return counts;
+        }
+
+        function buildFilterGroup(label, group, counts) {
+            var row = document.createElement('div');
+            row.className = 'filter-group';
+            row.setAttribute('role', 'group');
+            row.setAttribute('aria-label', 'Show only entries with ' + label.toLowerCase());
+            var lbl = document.createElement('span');
+            lbl.className = 'filter-group-label';
+            lbl.textContent = label;
+            row.appendChild(lbl);
+            Object.keys(counts).sort().forEach(function (value) {
+                var chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'chip';
+                chip.setAttribute('data-group', group);
+                chip.setAttribute('data-value', value);
+                chip.setAttribute('aria-pressed', 'false');
+                chip.appendChild(document.createTextNode(value));
+                var count = document.createElement('span');
+                count.className = 'chip-count';
+                count.textContent = String(counts[value]);
+                chip.appendChild(count);
+                chip.addEventListener('click', function () {
+                    var selected = selection[group];
+                    var at = selected.indexOf(value);
+                    if (at === -1) selected.push(value); else selected.splice(at, 1);
+                    selected.sort();
+                    applySelection();
+                });
+                row.appendChild(chip);
+            });
+            return row;
+        }
+
+        function buildNoMatchRow(colspan) {
+            var tr = document.createElement('tr');
+            tr.hidden = true;
+            var td = document.createElement('td');
+            td.setAttribute('colspan', String(colspan));
+            td.className = 'empty-state';
+            td.textContent = 'No entry matches the selected ecosystems and tags.';
+            tr.appendChild(td);
+            document.getElementById('vuln-tbody').appendChild(tr);
+            return tr;
+        }
 
         function renderMetaList(d) {
             var dl = document.getElementById('report-meta-list');
@@ -708,6 +939,7 @@
             var container = document.getElementById('report-counts');
             var rows = document.getElementById('counts-rows');
             container.hidden = false;
+            rows.textContent = '';
 
             // Total row uses the same .counts-row layout as State / Open severity.
             var n = entries.length;
@@ -825,7 +1057,7 @@
 
         function renderRows(entries, cols) {
             var tbody = document.getElementById('vuln-tbody');
-            entries.forEach(function (e) {
+            return entries.map(function (e) {
                 var tr = document.createElement('tr');
                 var rowTone = rowToneFor(e);
                 if (rowTone) tr.setAttribute('data-row-tone', rowTone);
@@ -833,6 +1065,7 @@
                     tr.appendChild(buildCell(k, e));
                 });
                 tbody.appendChild(tr);
+                return tr;
             });
         }
 
@@ -869,15 +1102,30 @@
 
         function buildIdsCell(td, e) {
             td.className = 'col-ids';
-            td.appendChild(document.createTextNode(e.primary_id));
+            td.appendChild(buildIdLink(e.primary_id));
             e.aliases.forEach(function (id) {
                 td.appendChild(document.createElement('br'));
                 var span = document.createElement('span');
                 span.className = 'alias';
-                span.textContent = id;
+                span.appendChild(buildIdLink(id));
                 td.appendChild(span);
             });
             return td;
+        }
+
+        function buildIdLink(id) {
+            var upper = id.toUpperCase();
+            var source = ADVISORY_URLS.filter(function (a) {
+                return upper.indexOf(a.prefix) === 0;
+            })[0];
+            if (!source) return document.createTextNode(id);
+            var a = document.createElement('a');
+            a.href = source.url + encodeURIComponent(id) + (source.suffix || '');
+            a.rel = 'noopener noreferrer';
+            a.target = '_blank';
+            a.title = 'Open the advisory in a new tab';
+            a.textContent = id;
+            return a;
         }
 
         function buildStateCell(td, e) {
