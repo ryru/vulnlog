@@ -312,6 +312,31 @@
             display: inline-block;
         }
 
+        .details-name {
+            font-weight: 600;
+            margin-right: 0.4rem;
+        }
+
+        .details-secondary {
+            color: var(--vl-text-secondary);
+        }
+
+        .details-date {
+            color: var(--vl-text-secondary);
+            font-weight: 400;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tag {
+            display: inline-block;
+            margin: 0 0.3rem 0.15rem 0;
+            padding: 0 0.45rem;
+            border: 1px solid var(--vl-border);
+            border-radius: 0.75rem;
+            background: var(--vl-surface);
+            font-size: 0.75rem;
+        }
+
         [data-tip] {
             cursor: help;
         }
@@ -559,7 +584,7 @@
         var COLUMN_META = {
             ids: {label: 'IDs', width: '16%', tooltip: 'Vulnerability identifiers (CVE, GHSA, SNYK)'},
             state: {label: 'State', width: '11%', tooltip: 'Workflow state'},
-            details: {label: 'Details', width: '57%', tooltip: 'Verdict, severity, disposition, description and analysis'},
+            details: {label: 'Details', width: '57%', tooltip: 'Verdict, severity, disposition, description, packages, reports, analysis and resolution'},
             releases: {label: 'Releases', width: '16%', tooltip: 'Affected releases (and fix releases when available)'}
         };
 
@@ -703,6 +728,42 @@
             rows.appendChild(buildCountsRow('State', stateCounts, STATE_ORDER));
             appendSeverityRow(rows, entries, 'open', 'Open severity');
             appendSeverityRow(rows, entries, 'accepted', 'Accepted severity');
+            appendCombinationRow(rows, entries, 'Ecosystem', 'without packages', function (e) {
+                return (e.packages || []).map(function (p) {
+                    return p.ecosystem;
+                });
+            });
+            appendCombinationRow(rows, entries, 'Reporter', 'without reports', function (e) {
+                return (e.reports || []).map(function (r) {
+                    return r.reporter;
+                });
+            });
+        }
+
+        // As in the table report: an entry with several keys counts once, under their combination such as
+        // "apk + deb", so the counts add up to the total. No row when no entry has a key.
+        function appendCombinationRow(rows, entries, label, none, keysFn) {
+            if (entries.every(function (e) {
+                return keysFn(e).length === 0;
+            })) return;
+            var counts = countBy(entries, function (e) {
+                var keys = keysFn(e).filter(function (k, i, all) {
+                    return all.indexOf(k) === i;
+                }).sort();
+                return keys.length > 0 ? keys.join(' + ') : none;
+            });
+            var row = document.createElement('div');
+            row.className = 'counts-row';
+            var lbl = document.createElement('span');
+            lbl.className = 'counts-row-label';
+            lbl.textContent = label;
+            row.appendChild(lbl);
+            Object.keys(counts).sort(function (a, b) {
+                return counts[b] - counts[a] || (a < b ? -1 : a > b ? 1 : 0);
+            }).forEach(function (k) {
+                row.appendChild(buildCountsItem(counts[k], k));
+            });
+            rows.appendChild(row);
         }
 
         function appendSeverityRow(rows, entries, state, label) {
@@ -871,25 +932,90 @@
 
             td.appendChild(meta);
 
-            // Description (only if present)
-            if (e.description) {
+            // The common name leads, because people search for Log4Shell rather than its CVE.
+            if (e.name || e.description) {
                 var desc = document.createElement('div');
                 desc.className = 'details-block';
-                desc.appendChild(labelSpan('Description'));
-                desc.appendChild(document.createTextNode(e.description));
+                if (e.name) {
+                    var name = document.createElement('span');
+                    name.className = 'details-name';
+                    name.textContent = e.name;
+                    desc.appendChild(name);
+                } else {
+                    desc.appendChild(labelSpan('Description'));
+                }
+                if (e.description) desc.appendChild(document.createTextNode(e.description));
                 td.appendChild(desc);
             }
 
-            // Analysis (only if present)
+            if (e.packages && e.packages.length > 0) {
+                td.appendChild(buildPackagesBlock(e.packages));
+            }
+
+            if (e.tags && e.tags.length > 0) {
+                var tags = document.createElement('div');
+                tags.className = 'details-block';
+                tags.appendChild(labelSpan('Tags'));
+                e.tags.forEach(function (t) {
+                    var chip = document.createElement('span');
+                    chip.className = 'tag';
+                    chip.textContent = t;
+                    tags.appendChild(chip);
+                });
+                td.appendChild(tags);
+            }
+
+            if (e.reports && e.reports.length > 0) {
+                var rep = document.createElement('div');
+                rep.className = 'details-block';
+                rep.appendChild(labelSpan('Reported'));
+                rep.appendChild(document.createTextNode(e.reports.map(describeReport).join(', ')));
+                td.appendChild(rep);
+            }
+
             if (e.analysis) {
                 var ana = document.createElement('div');
                 ana.className = 'details-block';
-                ana.appendChild(labelSpan('Analysis'));
+                ana.appendChild(labelSpan('Analysis', e.analyzed_at));
                 ana.appendChild(document.createTextNode(e.analysis));
                 td.appendChild(ana);
             }
 
+            (e.resolutions || []).forEach(function (r) {
+                var res = document.createElement('div');
+                res.className = 'details-block';
+                res.appendChild(labelSpan('Resolution'));
+                var shipped = 'In ' + r.release + (r.at ? ' on ' + r.at : '') + '.';
+                res.appendChild(document.createTextNode(r.note ? shipped + ' ' + r.note : shipped));
+                td.appendChild(res);
+            });
+
             return td;
+        }
+
+        function buildPackagesBlock(packages) {
+            var block = document.createElement('div');
+            block.className = 'details-block';
+            block.appendChild(labelSpan('Packages'));
+            packages.forEach(function (p, i) {
+                if (i > 0) block.appendChild(document.createTextNode(', '));
+                var pkg = document.createElement('span');
+                pkg.setAttribute('title', p.purl);
+                pkg.textContent = p.version ? p.name + ' ' + p.version : p.name;
+                block.appendChild(pkg);
+                var eco = document.createElement('span');
+                eco.className = 'details-secondary';
+                eco.textContent = ' (' + p.ecosystem + ')';
+                block.appendChild(eco);
+            });
+            return block;
+        }
+
+        function describeReport(r) {
+            var parts = [r.reporter];
+            if (r.source) parts.push('(' + r.source + ')');
+            if (r.at) parts.push('on ' + r.at);
+            return parts.join(' ');
         }
 
         function buildReleasesCell(td, e) {
@@ -907,10 +1033,17 @@
             return td;
         }
 
-        function labelSpan(text) {
+        function labelSpan(text, date) {
             var el = document.createElement('span');
             el.className = 'details-label';
             el.textContent = text;
+            if (date) {
+                var t = document.createElement('time');
+                t.className = 'details-date';
+                t.setAttribute('datetime', date);
+                t.textContent = ' ' + date;
+                el.appendChild(t);
+            }
             return el;
         }
 

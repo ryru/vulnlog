@@ -99,8 +99,8 @@ The HTML report is one file that opens offline in a browser.
 It shows:
 
 * The organisation, project, and author, the generation time, the input files, and the filters you applied.
-* A summary with the total number of entries, the number in each state, and the severities of the _Open_ (state `open`) and _Accepted_ (state `accepted`) entries.
-* A table with a row for each entry: its IDs, its state, the details (verdict, severity, disposition, justification, description, and analysis), and the affected releases.
+* A summary with the total number of entries, the number in each state, the severities of the _Open_ (state `open`) and _Accepted_ (state `accepted`) entries, and the number by ecosystem and by reporter, counted as in the table report.
+* A table with a row for each entry: its IDs, its state, the details (verdict, severity, disposition, justification, name, description, packages, tags, reports, analysis with its date, and resolution), and the affected releases.
 
 This is the report for `acme-shop.vl.yaml` without filters:
 
