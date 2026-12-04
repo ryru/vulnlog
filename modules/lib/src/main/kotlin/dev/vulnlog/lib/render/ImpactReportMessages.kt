@@ -5,19 +5,22 @@ package dev.vulnlog.lib.render
 
 import dev.vulnlog.lib.app.report.ImpactReportFilterRejected
 import dev.vulnlog.lib.app.report.ImpactReportOutcome
+import dev.vulnlog.lib.app.report.ImpactReportProfileRejected
 import dev.vulnlog.lib.app.report.ImpactReportProjectsDiffer
 
 fun renderImpactReportMessages(outcome: ImpactReportOutcome): List<Message> =
     when (outcome) {
-        is ImpactReportProjectsDiffer, is ImpactReportFilterRejected -> emptyList()
+        is ImpactReportProjectsDiffer, is ImpactReportFilterRejected, is ImpactReportProfileRejected -> emptyList()
 
-        is ImpactReportOutcome.Generated -> renderFilterResolution(outcome.report.filter) + countMessage(outcome)
+        is ImpactReportOutcome.Generated ->
+            renderFilterResolution(outcome.filter) + renderProfileResolution(outcome.profile) + countMessage(outcome)
     }
 
 fun renderImpactReportFailure(failed: ImpactReportOutcome.Failed): List<Failure> =
     when (failed) {
         is ImpactReportProjectsDiffer -> listOf(renderProjectsDiffer(failed))
         is ImpactReportFilterRejected -> renderFilterProblems(failed.problems)
+        is ImpactReportProfileRejected -> renderProfileProblems(failed.problems)
     }
 
 private fun countMessage(outcome: ImpactReportOutcome.Generated): Message =

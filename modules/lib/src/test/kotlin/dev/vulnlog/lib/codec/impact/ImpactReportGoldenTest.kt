@@ -6,7 +6,7 @@ package dev.vulnlog.lib.codec.impact
 import dev.vulnlog.lib.codec.readOrUpdateGolden
 import dev.vulnlog.lib.core.filter.ResolvedFilter
 import dev.vulnlog.lib.core.reporting.ImpactReport
-import dev.vulnlog.lib.fixtures.purl
+import dev.vulnlog.lib.fixtures.affectedPackage
 import dev.vulnlog.lib.model.Disposition
 import dev.vulnlog.lib.model.Ecosystem
 import dev.vulnlog.lib.model.Project
@@ -60,7 +60,11 @@ private fun goldenFixture() =
                     aliases = setOf(VulnId.Ghsa("GHSA-aaaa-bbbb-cccc")),
                     name = "Example4Shell",
                     shortDescription = "Critical RCE in example-lib",
-                    packages = setOf(purl("pkg:npm/example-lib@2.3.0"), purl("pkg:npm/%40acme/example-lib-core@2.3.0")),
+                    packages =
+                        setOf(
+                            affectedPackage("pkg:npm/example-lib@2.3.0"),
+                            affectedPackage("pkg:npm/%40acme/example-lib-core@2.3.0"),
+                        ),
                     tags = setOf(Tag("production"), Tag("frontend")),
                     reports = setOf(ReportEntry(ReporterType.TRIVY, at = LocalDate.of(2026, 3, 30))),
                     impact = Impact.Affected(Severity.CRITICAL),
@@ -77,7 +81,7 @@ private fun goldenFixture() =
                     aliases = emptySet(),
                     name = null,
                     shortDescription = null,
-                    packages = setOf(purl("pkg:maven/com.acme/xml-utils@1.4.0")),
+                    packages = setOf(affectedPackage("pkg:maven/com.acme/xml-utils@1.4.0")),
                     tags = setOf(Tag("backend")),
                     reports = setOf(ReportEntry(ReporterType.OTHER, source = "Customer pentest")),
                     impact = Impact.NotAffected(VexJustification.VULNERABLE_CODE_NOT_IN_EXECUTE_PATH),
@@ -94,7 +98,7 @@ private fun goldenFixture() =
                     aliases = emptySet(),
                     name = null,
                     shortDescription = "DoS via large payload",
-                    packages = setOf(purl("pkg:deb/debian/libssl3@3.0.11-1?arch=amd64")),
+                    packages = setOf(affectedPackage("pkg:deb/debian/libssl3@3.0.11-1?arch=amd64")),
                     tags = emptySet(),
                     reports = setOf(ReportEntry(ReporterType.SNYK, at = LocalDate.of(2026, 3, 1))),
                     impact = Impact.Affected(Severity.MEDIUM),
@@ -119,7 +123,7 @@ private fun goldenFixture() =
                     aliases = emptySet(),
                     name = null,
                     shortDescription = "Prototype pollution in a build-time helper",
-                    packages = setOf(purl("pkg:npm/build-helper@0.9.1")),
+                    packages = setOf(affectedPackage("pkg:npm/build-helper@0.9.1")),
                     tags = emptySet(),
                     reports = emptySet(),
                     impact = Impact.Affected(Severity.HIGH),

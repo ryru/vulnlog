@@ -26,9 +26,9 @@ import dev.vulnlog.lib.codec.report.toProjectDto
 import dev.vulnlog.lib.core.canonical
 import dev.vulnlog.lib.core.filter.ResolvedFilter
 import dev.vulnlog.lib.core.reporting.ImpactReport
-import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.Release
 import dev.vulnlog.lib.model.Resolution
+import dev.vulnlog.lib.model.reporting.AffectedPackage
 import dev.vulnlog.lib.model.reporting.ImpactEntry
 
 private const val FORMAT_VERSION = 1
@@ -81,12 +81,12 @@ internal object ImpactReportMapper {
             resolutions = sortResolutions(entry.resolutions).map(::toResolutionDto),
         )
 
-    private fun toPackageDto(purl: Purl): PackageDto =
+    private fun toPackageDto(affected: AffectedPackage): PackageDto =
         PackageDto(
-            purl = purl.value,
-            ecosystem = purl.ecosystem.value,
-            name = labelPackageName(purl),
-            version = purl.version,
+            purl = affected.purl,
+            ecosystem = affected.ecosystem.value,
+            name = labelPackageName(affected),
+            version = affected.version,
         )
 
     private fun toResolutionDto(resolution: Resolution): ResolutionDto =

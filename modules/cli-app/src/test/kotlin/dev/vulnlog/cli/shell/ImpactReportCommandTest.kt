@@ -9,6 +9,7 @@ import dev.vulnlog.lib.fixtures.ValidationDocuments
 import dev.vulnlog.lib.fixtures.vulnlogDocument
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
@@ -504,6 +505,58 @@ class ImpactReportCommandTest :
                     result.statusCode shouldBe ExitCode.INVALID_FLAG_VALUE.code
                     result.stderr shouldContain "Ecosystem not found: mvn"
                     result.stderr shouldContain "Ecosystems in the input: npm"
+                }
+            }
+        }
+
+        context("profile") {
+
+            test("leaves out the fields the profile hides") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --format json --profile external")
+
+                    result.statusCode shouldBe 0
+                    result.stdout shouldContain "\"primary_id\" : \"CVE-2026-1234\""
+                    result.stdout shouldNotContain "\"reports\""
+                    result.stdout shouldNotContain "trivy"
+                }
+            }
+
+            test("shows only the listed fields besides those every report shows") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --format json --fields description")
+
+                    result.statusCode shouldBe 0
+                    result.stdout shouldContain "Remote code execution in example-lib"
+                    result.stdout shouldNotContain "\"packages\""
+                }
+            }
+
+            test("fails on an unknown profile, naming the built-in ones") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --profile customer")
+
+                    result.statusCode shouldBe ExitCode.INVALID_FLAG_VALUE.code
+                    result.stderr shouldContain "Profile not found: customer"
+                    result.stderr shouldContain "Built-in profiles: full, external"
+                }
+            }
+
+            test("fails on an unknown field") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --fields name,reporter")
+
+                    result.statusCode shouldBe ExitCode.INVALID_FLAG_VALUE.code
+                    result.stderr shouldContain "Field not found: reporter"
+                }
+            }
+
+            test("takes a profile or a field list, not both") {
+                withTempFile(content = vulnlogDocument()) { input ->
+                    val result = ImpactReportCommand().test("${input.absolutePath} --profile external --fields name")
+
+                    result.statusCode shouldNotBe 0
+                    result.stderr shouldContain "--fields"
                 }
             }
         }

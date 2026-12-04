@@ -21,6 +21,7 @@ import dev.vulnlog.lib.app.report.ImpactReportRequest
 import dev.vulnlog.lib.app.report.generateImpactReport
 import dev.vulnlog.lib.codec.impact.TextLayout
 import dev.vulnlog.lib.core.filter.FilterRequest
+import dev.vulnlog.lib.core.profile.ProfileRequest
 import dev.vulnlog.lib.io.FileInputOption
 import dev.vulnlog.lib.io.FileOutputOption
 import dev.vulnlog.lib.io.writeOutput
@@ -69,6 +70,10 @@ class ImpactReportCommand : CliktCommand(name = "impact") {
         |Show the report as a table in the terminal.
         |
         |vulnlog report impact vulnlog.yaml --format table
+        |
+        |Leave out what only the team needs, such as the scanners and the tags, to send the report to customers.
+        |
+        |vulnlog report impact vulnlog.yaml --profile external -o customer-report.html
         """.trimMargin()
 
     val inputs: List<FileInputOption> by vulnlogFileInputs(
@@ -97,6 +102,8 @@ class ImpactReportCommand : CliktCommand(name = "impact") {
 
     val impactFilterOptions by ImpactFilterOptions()
 
+    val profileRequest: ProfileRequest? by profileOptions()
+
     override fun run() {
         val projects = inputs.map { input -> validateInputOrFail(input).project }
         failOnRenamedFilterFlags(renamedFilterOptions)
@@ -114,6 +121,7 @@ class ImpactReportCommand : CliktCommand(name = "impact") {
                         vulnIds = impactFilterOptions.vulnIdsRequest,
                         ecosystems = impactFilterOptions.ecosystemsRequest,
                     ),
+                profile = profileRequest ?: ProfileRequest.None,
                 generatedAt = Instant.now(),
                 vulnlogVersion = BuildInfo.VERSION,
                 format = format,

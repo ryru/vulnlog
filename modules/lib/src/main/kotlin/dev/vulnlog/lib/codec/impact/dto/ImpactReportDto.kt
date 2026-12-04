@@ -14,7 +14,7 @@ data class ImpactReportDto(
     @param:JsonProperty("generated_at")
     val generatedAt: String,
     @param:JsonProperty("vulnlog_version")
-    val vulnlogVersion: String,
+    val vulnlogVersion: String?,
     /** The input file names, in the order given. */
     val inputs: List<String>,
     val filter: FilterDto,

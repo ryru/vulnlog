@@ -14,6 +14,7 @@ import dev.vulnlog.lib.app.report.ChangelogOutcome
 import dev.vulnlog.lib.app.report.ChangelogProjectsDiffer
 import dev.vulnlog.lib.app.report.ImpactReportFilterRejected
 import dev.vulnlog.lib.app.report.ImpactReportOutcome
+import dev.vulnlog.lib.app.report.ImpactReportProfileRejected
 import dev.vulnlog.lib.app.report.ImpactReportProjectsDiffer
 import dev.vulnlog.lib.document.InputRead
 import dev.vulnlog.lib.model.OutputWrite
@@ -26,6 +27,7 @@ import dev.vulnlog.lib.render.renderInputFailure
 import dev.vulnlog.lib.render.renderNotFormatted
 import dev.vulnlog.lib.render.renderOpenVexBaselineFailure
 import dev.vulnlog.lib.render.renderOpenVexFailure
+import dev.vulnlog.lib.render.renderProfileProblems
 import dev.vulnlog.lib.render.renderProjectsDiffer
 import dev.vulnlog.lib.render.renderSuppressionEncodingProblems
 import dev.vulnlog.lib.render.renderWriteFailure
@@ -65,6 +67,7 @@ fun failure(failed: ImpactReportOutcome.Failed): GradleException =
     when (failed) {
         is ImpactReportProjectsDiffer -> GradleException(formatFailureMessage(listOf(renderProjectsDiffer(failed))))
         is ImpactReportFilterRejected -> GradleException(formatFailureMessage(renderFilterProblems(failed.problems)))
+        is ImpactReportProfileRejected -> GradleException(formatFailureMessage(renderProfileProblems(failed.problems)))
     }
 
 fun failure(failed: ChangelogOutcome.Failed): GradleException =

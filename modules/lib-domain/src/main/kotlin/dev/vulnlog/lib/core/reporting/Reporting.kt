@@ -7,10 +7,12 @@ import dev.vulnlog.lib.core.findDisposition
 import dev.vulnlog.lib.core.findWorkState
 import dev.vulnlog.lib.model.Disposition
 import dev.vulnlog.lib.model.Project
+import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.Severity
 import dev.vulnlog.lib.model.Verdict
 import dev.vulnlog.lib.model.VulnerabilityEntry
 import dev.vulnlog.lib.model.VulnlogFile
+import dev.vulnlog.lib.model.reporting.AffectedPackage
 import dev.vulnlog.lib.model.reporting.Impact
 import dev.vulnlog.lib.model.reporting.ImpactEntry
 import dev.vulnlog.lib.model.reporting.WorkState
@@ -28,7 +30,7 @@ fun collectImpactEntries(vulnlogFile: VulnlogFile): Set<ImpactEntry> =
                 aliases = vuln.aliases.toSet(),
                 name = vuln.name,
                 shortDescription = vuln.description,
-                packages = vuln.packages.toSet(),
+                packages = vuln.packages.map(::toAffectedPackage).toSet(),
                 tags = vuln.tags.toSet(),
                 reports = vuln.reports.toSet(),
                 impact = defineImpact(vuln),
@@ -40,6 +42,15 @@ fun collectImpactEntries(vulnlogFile: VulnlogFile): Set<ImpactEntry> =
                 resolutions = setOfNotNull(vuln.resolution),
             )
         }.toSet()
+
+fun toAffectedPackage(purl: Purl): AffectedPackage =
+    AffectedPackage(
+        ecosystem = purl.ecosystem,
+        namespace = purl.namespace,
+        name = purl.name,
+        version = purl.version,
+        purl = purl.value,
+    )
 
 /**
  * The same vulnerability from several files becomes one row. Entries that disagree on state, impact, disposition or

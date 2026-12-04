@@ -4,7 +4,6 @@
 package dev.vulnlog.lib.model.reporting
 
 import dev.vulnlog.lib.model.Disposition
-import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.Release
 import dev.vulnlog.lib.model.ReportEntry
 import dev.vulnlog.lib.model.Resolution
@@ -20,7 +19,7 @@ data class ImpactEntry(
     /** The common name, such as Log4Shell. */
     val name: String?,
     val shortDescription: String?,
-    val packages: Set<Purl>,
+    val packages: Set<AffectedPackage>,
     val tags: Set<Tag>,
     /** The scanner reports that found the vulnerability. */
     val reports: Set<ReportEntry>,

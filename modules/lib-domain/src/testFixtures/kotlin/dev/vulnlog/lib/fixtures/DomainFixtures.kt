@@ -5,6 +5,7 @@ package dev.vulnlog.lib.fixtures
 
 import com.github.packageurl.PackageURL
 import dev.vulnlog.lib.core.parsePurl
+import dev.vulnlog.lib.core.reporting.toAffectedPackage
 import dev.vulnlog.lib.model.Project
 import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.PurlEntry
@@ -20,6 +21,7 @@ import dev.vulnlog.lib.model.Verdict
 import dev.vulnlog.lib.model.VulnId
 import dev.vulnlog.lib.model.VulnerabilityEntry
 import dev.vulnlog.lib.model.VulnlogFile
+import dev.vulnlog.lib.model.reporting.AffectedPackage
 import java.time.LocalDate
 
 fun vulnlogFile(
@@ -83,6 +85,9 @@ fun tag(value: String): Tag = Tag(value)
 fun tagEntry(id: String): TagEntry = TagEntry(Tag(id))
 
 fun purl(value: String): Purl = parsePurl(PackageURL(value))
+
+/** A package as a report carries it, from the purl [value]. */
+fun affectedPackage(value: String): AffectedPackage = toAffectedPackage(purl(value))
 
 fun mavenPurlEntry(
     value: String,

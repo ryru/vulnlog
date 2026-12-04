@@ -12,11 +12,11 @@ import dev.vulnlog.lib.codec.report.sortResolutions
 import dev.vulnlog.lib.codec.report.sortTagValues
 import dev.vulnlog.lib.codec.report.summarizeReports
 import dev.vulnlog.lib.core.canonical
-import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.Release
 import dev.vulnlog.lib.model.ReportEntry
 import dev.vulnlog.lib.model.Resolution
 import dev.vulnlog.lib.model.Severity
+import dev.vulnlog.lib.model.reporting.AffectedPackage
 import dev.vulnlog.lib.model.reporting.Impact
 import dev.vulnlog.lib.model.reporting.ImpactEntry
 import dev.vulnlog.lib.model.reporting.WorkState
@@ -71,11 +71,11 @@ internal fun describeEntry(entry: ImpactEntry): EntryText =
         resolutions = sortResolutions(entry.resolutions).map(::describeResolution),
     )
 
-private fun listPackages(packages: Set<Purl>): String? =
+private fun listPackages(packages: Set<AffectedPackage>): String? =
     sortPackages(packages).takeIf { it.isNotEmpty() }?.joinToString(", ") { sanitize(describePackage(it)) }
 
-private fun describePackage(purl: Purl): String =
-    listOfNotNull(labelPackageName(purl), purl.version, "(${purl.ecosystem.value})").joinToString(" ")
+private fun describePackage(affected: AffectedPackage): String =
+    listOfNotNull(labelPackageName(affected), affected.version, "(${affected.ecosystem.value})").joinToString(" ")
 
 private fun listReports(reports: Set<ReportEntry>): String? =
     summarizeReports(reports).takeIf { it.isNotEmpty() }?.joinToString(", ", transform = ::describeReport)

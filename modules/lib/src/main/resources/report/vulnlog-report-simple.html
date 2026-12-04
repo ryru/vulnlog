@@ -859,8 +859,10 @@
             if (d.inputs && d.inputs.length > 0) {
                 appendDt(dl, 'Inputs', d.inputs.join(', '));
             }
-            var filterText = formatFilter(d.filter);
-            appendDt(dl, 'Filter', filterText || 'none');
+            // A profile can hide the filter, and then the key is missing.
+            if ('filter' in d) {
+                appendDt(dl, 'Filter', formatFilter(d.filter) || 'none');
+            }
         }
 
         function appendDt(dl, label, value) {
@@ -1103,7 +1105,7 @@
         function buildIdsCell(td, e) {
             td.className = 'col-ids';
             td.appendChild(buildIdLink(e.primary_id));
-            e.aliases.forEach(function (id) {
+            (e.aliases || []).forEach(function (id) {
                 td.appendChild(document.createElement('br'));
                 var span = document.createElement('span');
                 span.className = 'alias';
@@ -1248,7 +1250,7 @@
             packages.forEach(function (p, i) {
                 if (i > 0) block.appendChild(document.createTextNode(', '));
                 var pkg = document.createElement('span');
-                pkg.setAttribute('title', p.purl);
+                if (p.purl) pkg.setAttribute('title', p.purl);
                 pkg.textContent = p.version ? p.name + ' ' + p.version : p.name;
                 block.appendChild(pkg);
                 var eco = document.createElement('span');

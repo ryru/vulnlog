@@ -8,10 +8,10 @@ import dev.vulnlog.lib.core.canonical
 import dev.vulnlog.lib.core.reporting.severityOf
 import dev.vulnlog.lib.model.Ecosystem
 import dev.vulnlog.lib.model.Project
-import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.ReportEntry
 import dev.vulnlog.lib.model.ReporterType
 import dev.vulnlog.lib.model.Resolution
+import dev.vulnlog.lib.model.reporting.AffectedPackage
 import dev.vulnlog.lib.model.reporting.Impact
 import java.time.Instant
 import java.time.LocalDate
@@ -60,15 +60,24 @@ internal fun labelJustification(impact: Impact): String? =
     }
 
 /** The package name as its ecosystem writes it, such as `org.example:lib` for Maven or `@scope/lib` for npm. */
-internal fun labelPackageName(purl: Purl): String =
+internal fun labelPackageName(affected: AffectedPackage): String =
     when {
-        purl.namespace == null || purl.ecosystem in DISTRIBUTION_ECOSYSTEMS -> purl.name
-        purl.ecosystem == Ecosystem("maven") -> "${purl.namespace}:${purl.name}"
-        else -> "${purl.namespace}/${purl.name}"
+        affected.namespace == null || affected.ecosystem in DISTRIBUTION_ECOSYSTEMS -> affected.name
+        affected.ecosystem == Ecosystem("maven") -> "${affected.namespace}:${affected.name}"
+        else -> "${affected.namespace}/${affected.name}"
     }
 
-/** Packages in a stable order, so the same input always gives the same report. */
-internal fun sortPackages(packages: Set<Purl>): List<Purl> = packages.sortedBy { it.value }
+/**
+ * Packages in a stable order, so the same input always gives the same report. By the name a reader sees rather than
+ * the purl, which a profile can hide, and so `musl` comes before `musl-utils`.
+ */
+internal fun sortPackages(packages: Set<AffectedPackage>): List<AffectedPackage> =
+    packages.sortedWith(
+        compareBy<AffectedPackage> { it.ecosystem.value }
+            .thenBy { labelPackageName(it) }
+            .thenBy(nullsFirst()) { it.version }
+            .thenBy(nullsFirst()) { it.purl },
+    )
 
 /** The oldest first, so merged files read as a history. A resolution without a date comes last. */
 internal fun sortResolutions(resolutions: Set<Resolution>): List<Resolution> =

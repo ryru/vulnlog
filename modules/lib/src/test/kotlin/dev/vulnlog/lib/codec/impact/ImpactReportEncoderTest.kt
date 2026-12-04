@@ -5,11 +5,10 @@ package dev.vulnlog.lib.codec.impact
 
 import dev.vulnlog.lib.core.filter.ResolvedFilter
 import dev.vulnlog.lib.core.reporting.ImpactReport
-import dev.vulnlog.lib.fixtures.purl
+import dev.vulnlog.lib.fixtures.affectedPackage
 import dev.vulnlog.lib.model.Disposition
 import dev.vulnlog.lib.model.Ecosystem
 import dev.vulnlog.lib.model.Project
-import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.Release
 import dev.vulnlog.lib.model.ReportEntry
 import dev.vulnlog.lib.model.ReporterType
@@ -19,6 +18,7 @@ import dev.vulnlog.lib.model.Tag
 import dev.vulnlog.lib.model.VerdictKind
 import dev.vulnlog.lib.model.VexJustification
 import dev.vulnlog.lib.model.VulnId
+import dev.vulnlog.lib.model.reporting.AffectedPackage
 import dev.vulnlog.lib.model.reporting.Impact
 import dev.vulnlog.lib.model.reporting.ImpactEntry
 import dev.vulnlog.lib.model.reporting.WorkState
@@ -48,7 +48,7 @@ private fun entry(
     releases: Set<Release> = setOf(Release("1.0.0")),
     fixedIn: Set<Release> = emptySet(),
     description: String? = "RCE in example-lib",
-    packages: Set<Purl> = emptySet(),
+    packages: Set<AffectedPackage> = emptySet(),
     name: String? = null,
     tags: Set<Tag> = emptySet(),
     resolutions: Set<Resolution> = emptySet(),
@@ -239,7 +239,11 @@ class ImpactReportEncoderTest :
             }
 
             test("writes each package as purl, ecosystem, readable name and version, sorted by purl") {
-                val packages = setOf(purl("pkg:npm/lodash@4.17.20"), purl("pkg:maven/com.google.guava/guava"))
+                val packages =
+                    setOf(
+                        affectedPackage("pkg:npm/lodash@4.17.20"),
+                        affectedPackage("pkg:maven/com.google.guava/guava"),
+                    )
 
                 val json = report(listOf(entry(packages = packages))).json()["entries"][0]["packages"]
 
@@ -421,10 +425,16 @@ class ImpactReportEncoderTest :
             test("counts the entries by the ecosystems of their packages, adding up to the total") {
                 val entries =
                     listOf(
-                        entry(packages = setOf(purl("pkg:npm/a@1.0.0"), purl("pkg:npm/b@1.0.0"))),
-                        entry(packages = setOf(purl("pkg:npm/d@1.0.0"))),
-                        entry(packages = setOf(purl("pkg:npm/c@1.0.0"), purl("pkg:apk/alpine/musl@1.2.6-r2"))),
-                        entry(packages = setOf(purl("pkg:maven/org.example/lib@1.0.0"))),
+                        entry(packages = setOf(affectedPackage("pkg:npm/a@1.0.0"), affectedPackage("pkg:npm/b@1.0.0"))),
+                        entry(packages = setOf(affectedPackage("pkg:npm/d@1.0.0"))),
+                        entry(
+                            packages =
+                                setOf(
+                                    affectedPackage("pkg:npm/c@1.0.0"),
+                                    affectedPackage("pkg:apk/alpine/musl@1.2.6-r2"),
+                                ),
+                        ),
+                        entry(packages = setOf(affectedPackage("pkg:maven/org.example/lib@1.0.0"))),
                         entry(packages = emptySet()),
                     )
 
@@ -487,7 +497,8 @@ class ImpactReportEncoderTest :
             }
 
             test("writes the description, the packages and the analysis under the facts, as paragraphs") {
-                val packages = setOf(purl("pkg:npm/lodash@4.17.20"), purl("pkg:maven/org.example/lib"))
+                val packages =
+                    setOf(affectedPackage("pkg:npm/lodash@4.17.20"), affectedPackage("pkg:maven/org.example/lib"))
                 val described = entry(description = "RCE in example-lib", packages = packages, analysis = "Reachable")
 
                 val entry = singleEntry(report(listOf(described)).table())
@@ -505,7 +516,7 @@ class ImpactReportEncoderTest :
                     entry(
                         name = "Log4Shell",
                         description = "RCE in example-lib",
-                        packages = setOf(purl("pkg:npm/lodash@4.17.20")),
+                        packages = setOf(affectedPackage("pkg:npm/lodash@4.17.20")),
                         tags = setOf(Tag("web"), Tag("cli")),
                         analysis = "Reachable",
                         analyzedAt = LocalDate.of(2026, 11, 15),

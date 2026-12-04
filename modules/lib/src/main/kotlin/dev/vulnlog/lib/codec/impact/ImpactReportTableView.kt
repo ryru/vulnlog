@@ -22,6 +22,7 @@ import dev.vulnlog.lib.codec.report.sortInDeclaredOrder
 import dev.vulnlog.lib.codec.report.sortTagValues
 import dev.vulnlog.lib.codec.report.sortVulnIdValues
 import dev.vulnlog.lib.core.canonical
+import dev.vulnlog.lib.core.profile.ImpactField
 import dev.vulnlog.lib.core.reporting.ImpactReport
 import dev.vulnlog.lib.core.reporting.severityOf
 import dev.vulnlog.lib.core.severityOrder
@@ -59,7 +60,8 @@ internal object ImpactReportTableView {
         val entries = report.entries.sortedWith(impactEntryOrder).map(::describeEntry)
         val heading = terminal.render(buildHeading(report))
         val overview = terminal.render(buildOverview(report, width))
-        val table = if (entries.isEmpty()) NO_ENTRIES else terminal.render(buildTable(entries, width))
+        val columns = selectFactColumns(withDisposition = ImpactField.DISPOSITION in report.shown)
+        val table = if (entries.isEmpty()) NO_ENTRIES else terminal.render(buildTable(entries, columns, width))
         val text = listOf(heading, overview, table).joinToString("\n\n")
         return finishLines(text)
     }
@@ -112,8 +114,8 @@ private fun buildOverview(
         listOfNotNull(
             "Generated" to GENERATED_AT_FORMAT.format(report.generatedAt),
             report.inputs.takeIf { it.isNotEmpty() }?.let { "Inputs" to sanitize(it.joinToString(", ")) },
-            "Filter" to describeFilter(report, valueWidth),
-            "Vulnlog" to report.vulnlogVersion,
+            ("Filter" to describeFilter(report, valueWidth)).takeIf { ImpactField.FILTER in report.shown },
+            report.vulnlogVersion?.let { "Vulnlog" to it },
         )
     val counts =
         listOfNotNull(
@@ -228,9 +230,10 @@ private fun describeReporters(entries: List<ImpactEntry>): String? =
  */
 private fun buildTable(
     entries: List<EntryText>,
+    columns: List<FactColumn>,
     tableWidth: Int,
 ): Widget {
-    val widths = measureFactColumns(entries, tableWidth)
+    val widths = measureFactColumns(entries, tableWidth, columns)
     return table {
         borderType = BorderType.SQUARE_DOUBLE_SECTION_SEPARATOR
         borderStyle = TextStyles.dim.style
@@ -240,12 +243,12 @@ private fun buildTable(
         header {
             style = TextStyles.bold.style
             whitespace = Whitespace.PRE
-            row(*FactColumn.entries.map { it.header }.toTypedArray())
+            row(*columns.map { it.header }.toTypedArray())
         }
         body {
             entries.groupBy { it.state }.forEach { (state, group) ->
-                appendStateHeading(state, group.size)
-                group.forEach { entry -> appendEntry(entry, widths) }
+                appendStateHeading(state, group.size, columns.size)
+                group.forEach { entry -> appendEntry(entry, widths, columns.size) }
             }
         }
     }
@@ -254,9 +257,10 @@ private fun buildTable(
 private fun SectionBuilder.appendStateHeading(
     state: WorkState,
     count: Int,
+    columnCount: Int,
 ) {
     row {
-        cell(stateStyle(state)("${state.canonical().uppercase()} ($count)")) { columnSpan = FactColumn.entries.size }
+        cell(stateStyle(state)("${state.canonical().uppercase()} ($count)")) { columnSpan = columnCount }
     }
 }
 
@@ -264,20 +268,21 @@ private fun SectionBuilder.appendStateHeading(
 private fun SectionBuilder.appendEntry(
     entry: EntryText,
     widths: FactWidths,
+    columnCount: Int,
 ) {
     val paragraphs = describeParagraphs(entry)
     row {
         whitespace = Whitespace.PRE
         cell(describeIds(entry, widths.id)) { if (paragraphs.isNotEmpty()) rowSpan = 2 }
-        cells(
+        listOfNotNull(
             describeImpact(entry, widths.impact),
-            entry.disposition,
+            entry.disposition.takeIf { widths.disposition != null },
             wrapWords(entry.releases, widths.releases),
             wrapWords(entry.fixedIn, widths.fixedIn),
-        )
+        ).forEach { cell(it) }
     }
     if (paragraphs.isNotEmpty()) {
-        row { cell(paragraphs.joinToString("\n\n")) { columnSpan = FactColumn.entries.size - 1 } }
+        row { cell(paragraphs.joinToString("\n\n")) { columnSpan = columnCount - 1 } }
     }
 }
 

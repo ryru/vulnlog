@@ -3,7 +3,7 @@
 
 package dev.vulnlog.lib.codec.report
 
-import dev.vulnlog.lib.fixtures.purl
+import dev.vulnlog.lib.fixtures.affectedPackage
 import dev.vulnlog.lib.model.Release
 import dev.vulnlog.lib.model.ReportEntry
 import dev.vulnlog.lib.model.ReporterType
@@ -100,9 +100,9 @@ class ReportFieldsTest :
             "pkg:pypi/requests@2.31.0" to "requests",
         ).forEach { (value, name) ->
             test("names the package of $value as its ecosystem writes it: $name") {
-                val purl = purl(value)
+                val affected = affectedPackage(value)
 
-                val label = labelPackageName(purl)
+                val label = labelPackageName(affected)
 
                 label shouldBe name
             }

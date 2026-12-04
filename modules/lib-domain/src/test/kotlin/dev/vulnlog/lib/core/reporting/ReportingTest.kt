@@ -3,12 +3,13 @@
 
 package dev.vulnlog.lib.core.reporting
 
+import dev.vulnlog.lib.fixtures.affectedPackage
 import dev.vulnlog.lib.fixtures.purl
 import dev.vulnlog.lib.fixtures.vulnerability
 import dev.vulnlog.lib.fixtures.vulnlogFile
 import dev.vulnlog.lib.model.Disposition
+import dev.vulnlog.lib.model.Ecosystem
 import dev.vulnlog.lib.model.Project
-import dev.vulnlog.lib.model.Purl
 import dev.vulnlog.lib.model.Release
 import dev.vulnlog.lib.model.ReportEntry
 import dev.vulnlog.lib.model.ReporterType
@@ -19,6 +20,7 @@ import dev.vulnlog.lib.model.Verdict
 import dev.vulnlog.lib.model.VexJustification
 import dev.vulnlog.lib.model.VulnId
 import dev.vulnlog.lib.model.VulnerabilityEntry
+import dev.vulnlog.lib.model.reporting.AffectedPackage
 import dev.vulnlog.lib.model.reporting.Impact
 import dev.vulnlog.lib.model.reporting.ImpactEntry
 import dev.vulnlog.lib.model.reporting.WorkState
@@ -49,7 +51,7 @@ private fun impactEntry(
     reportFor: Set<Release> = setOf(releaseV1),
     fixedIn: Set<Release> = emptySet(),
     shortDescription: String? = null,
-    packages: Set<Purl> = emptySet(),
+    packages: Set<AffectedPackage> = emptySet(),
     name: String? = null,
     tags: Set<Tag> = emptySet(),
     resolutions: Set<Resolution> = emptySet(),
@@ -87,12 +89,22 @@ class ReportingTest :
                 entry.aliases shouldBe setOf(ghsa1)
             }
 
-            test("carries the packages") {
-                val packages = listOf(purl("pkg:npm/lodash@4.17.20"), purl("pkg:apk/alpine/musl@1.2.6-r2"))
+            test("carries the packages, split into their parts") {
+                val packages = listOf(purl("pkg:npm/lodash@4.17.20"), purl("pkg:apk/alpine/musl@1.2.6-r2?arch=x86"))
 
                 val entry = collected(vulnerability(id = cve1, packages = packages))
 
-                entry.packages shouldBe packages.toSet()
+                entry.packages shouldBe
+                    setOf(
+                        AffectedPackage(Ecosystem("npm"), null, "lodash", "4.17.20", "pkg:npm/lodash@4.17.20"),
+                        AffectedPackage(
+                            Ecosystem("apk"),
+                            "alpine",
+                            "musl",
+                            "1.2.6-r2",
+                            "pkg:apk/alpine/musl@1.2.6-r2?arch=x86",
+                        ),
+                    )
             }
 
             test("carries the name, the tags, the reports and the analysis date") {
@@ -156,8 +168,8 @@ class ReportingTest :
         context("mergeImpactEntries") {
 
             test("merges the rows of one vulnerability, uniting aliases, packages, tags, releases and fixes") {
-                val lodash = purl("pkg:npm/lodash@4.17.20")
-                val musl = purl("pkg:apk/alpine/musl@1.2.6-r2")
+                val lodash = affectedPackage("pkg:npm/lodash@4.17.20")
+                val musl = affectedPackage("pkg:apk/alpine/musl@1.2.6-r2")
                 val fixV1 = Resolution(release = releaseV1)
                 val fixV3 = Resolution(release = releaseV3, note = "Updated musl")
                 val entries =

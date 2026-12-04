@@ -5,9 +5,13 @@ package dev.vulnlog.lib.render
 
 import dev.vulnlog.lib.app.report.ImpactReportFilterRejected
 import dev.vulnlog.lib.app.report.ImpactReportOutcome
+import dev.vulnlog.lib.app.report.ImpactReportProfileRejected
 import dev.vulnlog.lib.app.report.ImpactReportProjectsDiffer
 import dev.vulnlog.lib.core.filter.FilterProblem
 import dev.vulnlog.lib.core.filter.ResolvedFilter
+import dev.vulnlog.lib.core.profile.EXTERNAL_PROFILE
+import dev.vulnlog.lib.core.profile.FULL_PROFILE
+import dev.vulnlog.lib.core.profile.ProfileProblem
 import dev.vulnlog.lib.core.reporting.ImpactReport
 import dev.vulnlog.lib.model.Project
 import dev.vulnlog.lib.model.Release
@@ -19,6 +23,7 @@ import dev.vulnlog.lib.model.reporting.ImpactEntry
 import dev.vulnlog.lib.model.reporting.WorkState
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import java.time.Instant
@@ -44,33 +49,72 @@ private fun entry(release: String) =
         resolutions = emptySet(),
     )
 
+private fun report() =
+    ImpactReport(
+        project = ACME,
+        entries = listOf(entry("1.0.0")),
+        generatedAt = Instant.EPOCH,
+        vulnlogVersion = "1.2.3",
+        inputs = listOf("app.vl.yaml"),
+        filter = ResolvedFilter(),
+        asOf = null,
+    )
+
 class ImpactReportMessagesTest :
     FunSpec({
 
-        test("reports the filter verbosely and how many rows the merge kept at debug") {
+        test("reports the filter and the profile verbosely and how many rows the merge kept at debug") {
             val collected = listOf(entry("1.0.0"), entry("2.0.0"))
-            val report =
-                ImpactReport(
-                    project = ACME,
-                    entries = listOf(entry("1.0.0")),
-                    generatedAt = Instant.EPOCH,
-                    vulnlogVersion = "1.2.3",
-                    inputs = listOf("app.vl.yaml"),
-                    filter = ResolvedFilter(tags = setOf(Tag("app"))),
-                    asOf = null,
-                )
+            val filter = ResolvedFilter(tags = setOf(Tag("app")))
+            val generated = ImpactReportOutcome.Generated(report(), filter, FULL_PROFILE, collected, "")
 
-            val messages = renderImpactReportMessages(ImpactReportOutcome.Generated(report, collected, ""))
+            val messages = renderImpactReportMessages(generated)
 
             messages shouldContainExactly
                 listOf(
                     Message.Verbose("tag filter matched tags: app"),
+                    Message.Verbose("profile full hides no field"),
                     Message.Debug("collected 2 report entries, merged to 1"),
                 )
         }
 
+        test("names the fields a profile hides and the aliases it keeps") {
+            val generated = ImpactReportOutcome.Generated(report(), ResolvedFilter(), EXTERNAL_PROFILE, emptyList(), "")
+
+            val messages = renderImpactReportMessages(generated)
+
+            messages shouldContain
+                Message.Verbose(
+                    "profile external hides vulnlog_version, inputs, filter, disposition, tags, analyzed_at, " +
+                        "packages.purl, reports, reports.at, reports.source, keeps the aliases CVE, GHSA",
+                )
+        }
+
+        test("an unknown profile or field names what exists") {
+            val rejected =
+                ImpactReportProfileRejected(
+                    listOf(
+                        ProfileProblem.UnknownProfile("customer", listOf("full", "external")),
+                        ProfileProblem.UnknownFields(listOf("reporter"), listOf("reports", "reports.source")),
+                    ),
+                )
+
+            val failures = renderImpactReportFailure(rejected)
+
+            failures shouldContainExactly
+                listOf(
+                    Failure("Profile not found: customer", "Built-in profiles: full, external"),
+                    Failure("Field not found: reporter", "Known fields: reports, reports.source"),
+                )
+        }
+
         test("a failed run reports nothing besides its failure") {
-            val failed = listOf(ImpactReportProjectsDiffer(emptyList()), ImpactReportFilterRejected(emptyList()))
+            val failed =
+                listOf(
+                    ImpactReportProjectsDiffer(emptyList()),
+                    ImpactReportFilterRejected(emptyList()),
+                    ImpactReportProfileRejected(emptyList()),
+                )
 
             val messages = failed.flatMap(::renderImpactReportMessages)
 

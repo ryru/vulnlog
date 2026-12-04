@@ -14,6 +14,7 @@ import dev.vulnlog.lib.app.report.ChangelogOutcome
 import dev.vulnlog.lib.app.report.ChangelogProjectsDiffer
 import dev.vulnlog.lib.app.report.ImpactReportFilterRejected
 import dev.vulnlog.lib.app.report.ImpactReportOutcome
+import dev.vulnlog.lib.app.report.ImpactReportProfileRejected
 import dev.vulnlog.lib.app.report.ImpactReportProjectsDiffer
 import dev.vulnlog.lib.document.InputRead
 import dev.vulnlog.lib.model.OutputWrite
@@ -37,7 +38,7 @@ fun exitCode(failed: SuppressionOutcome.Failed): ExitCode =
 fun exitCode(failed: ImpactReportOutcome.Failed): ExitCode =
     when (failed) {
         is ImpactReportProjectsDiffer -> ExitCode.VALIDATION_ERROR
-        is ImpactReportFilterRejected -> ExitCode.INVALID_FLAG_VALUE
+        is ImpactReportFilterRejected, is ImpactReportProfileRejected -> ExitCode.INVALID_FLAG_VALUE
     }
 
 fun exitCode(failed: ChangelogOutcome.Failed): ExitCode =

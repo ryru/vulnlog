@@ -29,15 +29,20 @@ private const val MAX_ID_WIDTH = 24
 // A longer list of releases wraps, so it doesn't take the room the IDs and the justifications need.
 private const val MAX_RELEASES_WIDTH = 24
 
+/** The columns a table shows. A profile that hides the disposition hides its column. */
+internal fun selectFactColumns(withDisposition: Boolean): List<FactColumn> =
+    FactColumn.entries.filter { withDisposition || it != DISPOSITION }
+
 /** The text width of each fact column. With borders and padding, they fill the table width. */
 internal data class FactWidths(
     val id: Int,
     val impact: Int,
-    val disposition: Int,
+    /** Null when the table has no Disposition column. */
+    val disposition: Int?,
     val releases: Int,
     val fixedIn: Int,
 ) {
-    fun toList(): List<Int> = listOf(id, impact, disposition, releases, fixedIn)
+    fun toList(): List<Int> = listOfNotNull(id, impact, disposition, releases, fixedIn)
 }
 
 /**
@@ -53,11 +58,12 @@ internal data class FactWidths(
 internal fun measureFactColumns(
     entries: List<EntryText>,
     tableWidth: Int,
+    columns: List<FactColumn> = FactColumn.entries,
 ): FactWidths {
-    val columns = FactColumn.entries.size
-    val text = tableWidth - (columns + 1) - columns * CELL_PADDING
+    val text = tableWidth - (columns.size + 1) - columns.size * CELL_PADDING
     val label = measureLongest(IMPACT, entries.map { it.impact })
-    val disposition = measureLongest(DISPOSITION, entries.map { it.disposition })
+    val shownDisposition = measureLongest(DISPOSITION, entries.map { it.disposition }).takeIf { DISPOSITION in columns }
+    val disposition = shownDisposition ?: 0
     val headers = RELEASES.header.length + FIXED_IN.header.length
     val id = minOf(measureLongest(ID, entries.flatMap { it.ids }), MAX_ID_WIDTH, text - label - disposition - headers)
     val releases =
@@ -70,7 +76,7 @@ internal fun measureFactColumns(
     val fixedIn = minOf(measureLongest(FIXED_IN, entries.map { it.fixedIn }), MAX_RELEASES_WIDTH)
     val justification = entries.maxOfOrNull { it.justification?.length ?: 0 } ?: 0
     val impact = maxOf(label, minOf(justification, shared - fixedIn))
-    return FactWidths(id, impact, disposition, releases, shared - impact)
+    return FactWidths(id, impact, shownDisposition, releases, shared - impact)
 }
 
 private fun measureLongest(

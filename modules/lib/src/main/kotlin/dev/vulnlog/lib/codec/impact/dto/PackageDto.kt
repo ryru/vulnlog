@@ -4,7 +4,8 @@
 package dev.vulnlog.lib.codec.impact.dto
 
 data class PackageDto(
-    val purl: String,
+    /** Null only in a report whose profile hides it, and then the key is left out. */
+    val purl: String?,
     val ecosystem: String,
     /** The name as the ecosystem writes it, for people. Tools should read [purl]. */
     val name: String,

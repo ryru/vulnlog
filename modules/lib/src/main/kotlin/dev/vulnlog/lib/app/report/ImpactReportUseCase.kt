@@ -7,9 +7,12 @@ import dev.vulnlog.lib.codec.impact.ImpactReportEncoder
 import dev.vulnlog.lib.core.filter.FilterOutcome
 import dev.vulnlog.lib.core.filter.applyFilter
 import dev.vulnlog.lib.core.filter.resolveFilter
+import dev.vulnlog.lib.core.profile.ProfileOutcome
+import dev.vulnlog.lib.core.profile.resolveProfile
 import dev.vulnlog.lib.core.reporting.ImpactReport
 import dev.vulnlog.lib.core.reporting.collectImpactEntries
 import dev.vulnlog.lib.core.reporting.mergeImpactEntries
+import dev.vulnlog.lib.core.reporting.projectImpactReport
 import dev.vulnlog.lib.core.reporting.sharedProject
 import dev.vulnlog.lib.document.validation.ValidVulnlogProject
 import dev.vulnlog.lib.model.Release
@@ -21,13 +24,18 @@ fun generateImpactReport(
 ): ImpactReportOutcome {
     val files = projects.map { it.vulnlogProjectFile }
     val project = sharedProject(files) ?: return ImpactReportProjectsDiffer(files.map { it.project }.distinct())
+    val profile =
+        when (val outcome = resolveProfile(request.profile)) {
+            is ProfileOutcome.Resolved -> outcome.profile
+            is ProfileOutcome.Rejected -> return ImpactReportProfileRejected(outcome.problems)
+        }
     val filter =
         when (val outcome = resolveFilter(request.filter, files)) {
             is FilterOutcome.Resolved -> outcome.filter
             is FilterOutcome.Rejected -> return ImpactReportFilterRejected(outcome.problems)
         }
     val collected = files.flatMap { file -> collectImpactEntries(file.applyFilter(filter)) }
-    val report =
+    val fullReport =
         ImpactReport(
             project = project,
             entries = mergeImpactEntries(collected),
@@ -37,6 +45,7 @@ fun generateImpactReport(
             filter = filter,
             asOf = request.filter.asOf?.let(::Release),
         )
+    val report = projectImpactReport(fullReport, profile)
 
     val encodedReport =
         when (request.format) {
@@ -45,5 +54,5 @@ fun generateImpactReport(
             ImpactReportFormat.TABLE -> ImpactReportEncoder.encodeToTable(report, request.textLayout)
         }
 
-    return ImpactReportOutcome.Generated(report, collected, encodedReport)
+    return ImpactReportOutcome.Generated(report, filter, profile, collected, encodedReport)
 }
