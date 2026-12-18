@@ -26,12 +26,18 @@ fun collectImpactEntries(vulnlogFile: VulnlogFile): Set<ImpactEntry> =
                 state = findWorkState(vuln),
                 primaryId = vuln.id,
                 aliases = vuln.aliases.toSet(),
+                name = vuln.name,
                 shortDescription = vuln.description,
+                packages = vuln.packages.toSet(),
+                tags = vuln.tags.toSet(),
+                reports = vuln.reports.toSet(),
                 impact = defineImpact(vuln),
                 disposition = findDisposition(vuln.verdict),
                 analysis = vuln.analysis,
+                analyzedAt = vuln.analyzedAt,
                 reportFor = vuln.releases.toSet(),
                 fixedIn = setOfNotNull(vuln.resolution?.release),
+                resolutions = setOfNotNull(vuln.resolution),
             )
         }.toSet()
 
@@ -61,9 +67,16 @@ private fun mergeTwo(
 ): ImpactEntry =
     a.copy(
         aliases = a.aliases + b.aliases,
+        name = a.name ?: b.name,
         shortDescription = a.shortDescription ?: b.shortDescription,
+        packages = a.packages + b.packages,
+        tags = a.tags + b.tags,
+        reports = a.reports + b.reports,
+        // The same analysis, confirmed again later, is as current as its latest date.
+        analyzedAt = listOfNotNull(a.analyzedAt, b.analyzedAt).maxOrNull(),
         reportFor = a.reportFor + b.reportFor,
         fixedIn = a.fixedIn + b.fixedIn,
+        resolutions = a.resolutions + b.resolutions,
     )
 
 fun severityOf(impact: Impact): Severity? =

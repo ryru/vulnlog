@@ -35,73 +35,84 @@ vulnlog report impact acme-shop.vl.yaml
 
 [source]
 ----
-Wrote: vulnlog-impact-report.html
+Wrote: /home/you/acme-shop/vulnlog-impact-report.html
 ----
 
 == Open the report
 
 Open `vulnlog-impact-report.html` in your web browser.
 
-image::impact-report.png["The impact report of Acme Shop. The About and Summary boxes are above a table with one row for each of the six vulnerabilities. Select the image to open it in full size.",link=self]
+image::impact-report.png["The impact report of Acme Shop. The report details and the summary are above a table with the six vulnerabilities grouped by state. Select the image to open it in full size.",link=self]
 
-The heading names the report and the project: *Vulnerability Impact Report* for *Acme Shop*.
-Below it, you see the organisation, Acme Corp, and the team that maintains the file, the Acme Product Security Team.
+The heading names the report, _Vulnerability Impact Report_.
+Below it, you see the organisation, Acme Corp, the project, Acme Shop, and the team that maintains the file, the Acme Product Security Team.
 
 == Check what the report covers
 
-The *About* box on the left tells you what you're looking at:
+The other details next to them tell you what you're looking at:
 
-* *Generated* is the date and time the report was created, in UTC.
-* *Inputs* is the Vulnlog file the report comes from, `acme-shop.vl.yaml`.
-* *Filter* is `none`.
+* _Generated_ is the date and time the report was created, in the time zone of your browser.
+* _Input files_ is the Vulnlog file the report comes from, `acme-shop.vl.yaml`.
+* _Filters_ is _none_.
 
-A filter of `none` means the report shows every entry in the file.
-A report can also show the state of one release, for example `as of=4.3.0`.
+A filter of _none_ means the report shows every entry in the file.
+A report can also show the state of one release, for example _As of: 4.3.0_.
 Always check this line before you draw conclusions, because a filtered report leaves entries out.
 
 == Read the summary
 
-The *Summary* box on the right counts the entries:
+The _Summary_ counts the entries:
 
-* *Total* is 6 entries.
-* *State* is 1 _Open_, 1 _Investigating_ (the state `under investigation`), 1 _Accepted_, 1 _Resolved_, and 2 _Not applicable_.
-* *Open severity* is 1 _Medium_.
-* *Accepted severity* is 1 _Low_.
+* _Total_ is 6 entries.
+* _State_ is 1 _Open_, 1 _Under investigation_, 1 _Accepted_, 1 _Resolved_, and 2 _Not applicable_.
+* _Open severity_ is 1 _Medium_.
+* _Accepted severity_ is 1 _Low_.
+* _Ecosystem_ and _Reporter_ count the entries by package ecosystem and by the tool or person that reported them.
 
 Entries in the state `open` affect Acme Shop and aren't fixed yet, so start with them.
 Here, one vulnerability of medium severity is open.
 
 == Read the table
 
-Each row of the table is one vulnerability.
-The rows are sorted by state, so `open` entries come first, and entries that don't affect Acme Shop come last.
-A coloured bar on the left edge of a row repeats the state, and for `open` entries the colour shows the severity.
-Rows for entries `under investigation` and `open` entries without a severity have no bar.
+The table groups the entries by state, so `open` entries come first, and entries that don't affect Acme Shop come last.
+Each group starts with the state and the number of its entries, for example _Open (1)_.
 
-The four columns are:
+Each entry starts with a row of short facts:
 
-* *IDs*: the vulnerability identifier, for example `CVE-2022-22965`, and any other identifiers for the same vulnerability below it.
-* *State*: where the team stands with the vulnerability.
-* *Details*: the team's assessment.
-* *Releases*: the Acme Shop releases the vulnerability affects.
+* _ID_: the vulnerability identifier, for example `CVE-2022-22965`, and any other identifiers for the same vulnerability below it.
+Each identifier links to its public advisory.
+* _Impact_: the severity if Acme Shop is affected, _Not affected_ with the reason below it, or _Not triaged_ until the team records a verdict.
+* _Disposition_: what the team does about an affected entry, for example _Will fix_.
+* _Releases_: the Acme Shop releases the vulnerability affects.
+* _Fixed in_: the release that fixes it.
+* _Ecosystem_: the ecosystem of the affected packages, for example _Maven_.
+* _Reported_: the date of the first report.
 
-Go through the rows from top to bottom:
+Below the facts, the team's assessment follows: _Description_, _Analysis_ with its date, _Resolution_, _Packages_, _Reporter_, and _Tags_.
+An entry shows only the ones the team recorded.
+
+A coloured bar on the left edge of an entry repeats its state.
+For `open` entries, the colour shows the severity.
+Entries `under investigation` and `open` entries without a severity have no bar.
+
+Go through the entries from top to bottom:
 
 * `CVE-2022-22965` is _Open_.
-The *Details* column shows *Verdict* _Affected_, *Severity* _Medium_, and *Disposition* _Will fix_.
+Its _Impact_ is _Medium_ and its _Disposition_ is _Will fix_.
 The team confirmed that Acme Shop is affected and plans a fix.
-The *Analysis* text explains why the risk is medium.
-* `CVE-2023-32681` is _Investigating_.
-It has a *Description* but no verdict, because the team hasn't finished its analysis.
-Until the team records a verdict, its impact is unknown.
-* `CVE-2021-23337` is _Accepted_, with *Disposition* _Wont fix_.
+The _Analysis_ explains why the risk is medium.
+* `CVE-2023-32681` is _Under investigation_.
+Its _Impact_ is _Not triaged_, because the team hasn't finished its analysis.
+It has a _Description_ but no _Analysis_ yet.
+* `CVE-2021-23337` is _Accepted_, with the _Disposition_ _Wont fix_.
 Acme Shop is affected, and the team accepted the risk.
-The *Analysis* says why: only administrators can reach the vulnerable function, and the admin interface goes away in Acme Shop 5.0.
+The _Analysis_ says why: only administrators can reach the vulnerable function, and the admin interface goes away in Acme Shop 5.0.
 * `CVE-2021-44228` is _Resolved_.
 Its second identifier, `GHSA-jfh8-c2jp-5v3q`, appears below the CVE.
-The *Releases* column shows 4.2.0 and *Fixed in* 4.3.0.
+_Releases_ shows 4.2.0 and _Fixed in_ shows 4.3.0.
+The _Resolution_ says how the team fixed it.
 * `CVE-2022-42889` and `CVE-2024-3094` are _Not applicable_.
-Their verdict is _Not affected_, and the line in italics under the verdict gives the reason, for example _Vulnerable code not present_.
+Their _Impact_ is _Not affected_, and the line below it gives the reason, for example _Vulnerable code not present_.
 
 For the exact meaning of each state, see xref:reference/verdicts-and-justifications.adoc#states[States].
 
@@ -114,6 +125,112 @@ You can now answer the questions people usually ask about Acme Shop:
 * Which risks has the team accepted? One low-severity vulnerability in the admin interface.
 * Is Log4Shell (`CVE-2021-44228`) fixed? Yes, in release 4.3.0. Users of 4.2.0 are still affected.
 
+== Read the report in a terminal
+
+The same report also fits in a terminal.
+Generate it as a table:
+
+[source,bash]
+----
+vulnlog report impact acme-shop.vl.yaml --format table
+----
+
+[source,subs="attributes+"]
+----
+Vulnerability Impact Report: Acme Shop
+Acme Corp, Acme Product Security Team
+
+Generated          2026-06-16 09:30:00 UTC
+Inputs             acme-shop.vl.yaml
+Filter             none
+Vulnlog            {vulnlog-version}
+
+Total              6 entries
+State              1 open, 1 under investigation, 1 accepted, 1 resolved, 2 not applicable
+Open severity      1 medium
+Accepted severity  1 low
+Ecosystem          3 maven, 1 deb, 1 npm, 1 pypi
+Reporter           1 dependency-check, 1 github-dependabot, 1 grype + other, 1 npm-audit, 1 other, 1 trivy
+
+┌─────────────────────┬───────────────────────────────┬─────────────┬──────────────┬──────────┬───────────┬────────────┐
+│ ID                  │ Impact                        │ Disposition │ Releases     │ Fixed in │ Ecosystem │ Reported   │
+╞═════════════════════╧═══════════════════════════════╧═════════════╧══════════════╧══════════╧═══════════╧════════════╡
+│ OPEN (1)                                                                                                             │
+├─────────────────────┬───────────────────────────────┬─────────────┬──────────────┬──────────┬───────────┬────────────┤
+│ CVE-2022-22965      │ medium                        │ will fix    │ 4.2.0, 4.3.0 │          │ maven     │ 2026-04-07 │
+├─────────────────────┴───────────────────────────────┴─────────────┴──────────────┴──────────┴───────────┴────────────┤
+│ Spring4Shell: Remote code execution through data binding in Spring Framework                                         │
+│ Tags        backend, container                                                                                       │
+│ Reporter    trivy                                                                                                    │
+│ Packages    org.springframework:spring-beans 5.3.15                                                                  │
+│ Analysis    Acme Shop runs as a Spring Boot executable JAR on JDK 17. The published exploit needs a WAR deployment   │
+│             on Apache Tomcat, but Spring advises all users to upgrade. (2026-04-08)                                  │
+├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ UNDER INVESTIGATION (1)                                                                                              │
+├─────────────────────┬───────────────────────────────┬─────────────┬──────────────┬──────────┬───────────┬────────────┤
+│ CVE-2023-32681      │ not triaged                   │             │ 4.3.0        │          │ pypi      │ 2026-07-14 │
+├─────────────────────┴───────────────────────────────┴─────────────┴──────────────┴──────────┴───────────┴────────────┤
+│ Proxy-Authorization header leak in requests                                                                          │
+│ Tags        container, worker                                                                                        │
+│ Reporter    github-dependabot                                                                                        │
+│ Packages    requests 2.28.2                                                                                          │
+├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ ACCEPTED (1)                                                                                                         │
+├─────────────────────┬───────────────────────────────┬─────────────┬──────────────┬──────────┬───────────┬────────────┤
+│ CVE-2021-23337      │ low                           │ wont fix    │ 4.2.0, 4.3.0 │          │ npm       │ 2026-03-10 │
+├─────────────────────┴───────────────────────────────┴─────────────┴──────────────┴──────────┴───────────┴────────────┤
+│ Command injection through the template function in lodash                                                            │
+│ Tags        frontend                                                                                                 │
+│ Reporter    npm-audit                                                                                                │
+│ Packages    lodash 4.17.20                                                                                           │
+│ Analysis    The template function is only used in the admin interface, with templates that administrators write.     │
+│             Administrators can already change the shop configuration, so the injection gives them no additional      │
+│             access. The admin interface is removed in Acme Shop 5.0. (2026-03-12)                                    │
+├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ RESOLVED (1)                                                                                                         │
+├─────────────────────┬───────────────────────────────┬─────────────┬──────────────┬──────────┬───────────┬────────────┤
+│ CVE-2021-44228      │ critical                      │ will fix    │ 4.2.0        │ 4.3.0    │ maven     │ 2026-03-10 │
+│ GHSA-jfh8-c2jp-5v3q │                               │             │              │          │           │            │
+├─────────────────────┴───────────────────────────────┴─────────────┴──────────────┴──────────┴───────────┴────────────┤
+│ Log4Shell: Remote code execution through JNDI lookups in Apache Log4j                                                │
+│ Tags        backend, container                                                                                       │
+│ Reporter    grype, other (Customer support request)                                                                  │
+│ Packages    org.apache.logging.log4j:log4j-core 2.14.1                                                               │
+│ Analysis    The server logs the User-Agent header with log4j-core 2.14.1. A crafted header triggers a JNDI lookup    │
+│             and runs attacker-controlled code. (2026-03-11)                                                          │
+│ Resolution  in 4.3.0 on 2026-06-15. Updated log4j-core from 2.14.1 to 2.17.1                                         │
+├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ NOT APPLICABLE (2)                                                                                                   │
+├─────────────────────┬───────────────────────────────┬─────────────┬──────────────┬──────────┬───────────┬────────────┤
+│ CVE-2022-42889      │ not affected                  │             │ 4.2.0, 4.3.0 │          │ maven     │ 2026-05-20 │
+│                     │ vulnerable code not in        │             │              │          │           │            │
+│                     │ execute path                  │             │              │          │           │            │
+├─────────────────────┴───────────────────────────────┴─────────────┴──────────────┴──────────┴───────────┴────────────┤
+│ Text4Shell: Remote code execution through string interpolation in Apache Commons Text                                │
+│ Tags        backend, container                                                                                       │
+│ Reporter    dependency-check                                                                                         │
+│ Packages    org.apache.commons:commons-text 1.9                                                                      │
+│ Analysis    Acme Shop only uses StringEscapeUtils from Commons Text. The server never calls StringSubstitutor, which │
+│             performs the vulnerable interpolation. (2026-05-21)                                                      │
+├─────────────────────┬───────────────────────────────┬─────────────┬──────────────┬──────────┬───────────┬────────────┤
+│ CVE-2024-3094       │ not affected                  │             │ 4.3.0        │          │ deb       │ 2026-07-02 │
+│                     │ vulnerable code not present   │             │              │          │           │            │
+├─────────────────────┴───────────────────────────────┴─────────────┴──────────────┴──────────┴───────────┴────────────┤
+│ XZ Utils backdoor: Backdoor in the liblzma library of XZ Utils                                                       │
+│ Tags        container                                                                                                │
+│ Reporter    other (Customer inquiry)                                                                                 │
+│ Packages    xz-utils 5.4.1                                                                                           │
+│ Analysis    The container image is based on Debian 12, which ships xz-utils 5.4.1. The backdoor is only in the       │
+│             upstream releases 5.6.0 and 5.6.1. (2026-07-02)                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+----
+
+The table shows the same entries in the same order as the HTML report.
+Each entry has a row of facts, and its details follow below.
+Find Log4Shell: _Fixed in_ shows 4.3.0, as in the HTML report.
+
+In a terminal, the table fits the width of the window and uses colours.
+
 == What you've learned
 
 Now you can:
@@ -121,6 +238,7 @@ Now you can:
 * Check which entries a report covers before you draw conclusions.
 * Read the state of each vulnerability and the team's assessment behind it.
 * Answer common questions about a project from its impact report.
+* Read the report as a table in a terminal.
 
 == Next steps
 

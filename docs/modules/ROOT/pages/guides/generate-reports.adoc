@@ -17,13 +17,16 @@ The report includes entries in every state, so you don't need to finish triage f
 [source,console]
 ----
 $ vulnlog report impact acme-shop.vl.yaml
-Wrote: vulnlog-impact-report.html
+Wrote: /home/dev/acme-shop/vulnlog-impact-report.html
 ----
 +
 To choose the file name, add `-o`, for example `-o acme-shop-impact.html`.
 
 . Open the file in a browser and check the content.
 It works offline and loads nothing from the internet.
+
+. If your readers are outside your team, check the report for internal details.
+See <<check-before-you-share>>.
 
 . Share the file.
 Vulnlog doesn't host or publish reports, so put the file where your readers already look:
@@ -36,9 +39,29 @@ Vulnlog doesn't host or publish reports, so put the file where your readers alre
 
 This is the report for Acme Shop:
 
-image::impact-report.png["The impact report of Acme Shop. The About and Summary boxes are above a table with one row for each of the six vulnerabilities. Select the image to open it in full size.",link=self]
+image::impact-report.png["The impact report of Acme Shop. The report details and the summary are above a table with the six vulnerabilities grouped by state. Select the image to open it in full size.",link=self]
 
 To learn to read the report, follow the tutorial xref:get-started/quickstart-report.adoc[Read the impact report].
+
+[[check-before-you-share]]
+== Check the report before you share it
+
+Your analysis is for your readers, but an entry can also contain details that are only for your team.
+The report shows them as you wrote them in the Vulnlog file.
+Look at these details of each entry:
+
+* _Reporter_ shows the `source` of a report in brackets, for example _Other (Customer inquiry)_.
+Look for customer names and links to internal tickets.
+* _Analysis_ and _Resolution_ show your full text.
+Look for host names, people, and links that your readers can't open.
+* _Tags_ shows every tag of the entry.
+With `--tag container`, an entry that also has the tag `backend` shows both.
+
+To change a detail, edit the entry in the Vulnlog file and generate the report again.
+The JSON and the table report contain the same details.
+
+The impact report never shows the `ref` of a resolution, which often links to an internal ticket.
+The changelog does show it, in Markdown and JSON.
 
 == Variants
 
@@ -63,6 +86,7 @@ Wrote: carried-risk.html
 * `--verdict "not affected"` lists what you ruled out and why, for an auditor.
 * `--tag container` limits the report to one component.
 * `--vuln-id CVE-2021-44228` lists only the vulnerabilities a customer asked about. Repeat it for each ID. An alias works too.
+* `--ecosystem npm` lists only the vulnerabilities in npm packages, for the team that owns the frontend.
 
 For all options and values, see xref:reference/cli-report-impact.adoc[vulnlog report impact].
 
@@ -135,8 +159,8 @@ See xref:guides/run-in-ci.adoc[Run in CI pipelines].
 
 == Check the result
 
-Open the report and look at the *About* section.
-*Inputs* names the Vulnlog files, and *Filter* names the filters you used, or `none`.
+Open the report and look at the details under its heading.
+_Input files_ names the Vulnlog files, and _Filters_ names the filters you used, or _none_.
 If either is wrong, the report shows the wrong entries.
 
 For what the states mean, see xref:reference/verdicts-and-justifications.adoc#states[States].

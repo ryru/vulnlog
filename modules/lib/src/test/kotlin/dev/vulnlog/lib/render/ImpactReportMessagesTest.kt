@@ -30,12 +30,18 @@ private fun entry(release: String) =
         state = WorkState.OPEN,
         primaryId = VulnId.Cve("CVE-2026-0001"),
         aliases = emptySet(),
+        name = null,
         shortDescription = null,
+        packages = emptySet(),
+        tags = emptySet(),
+        reports = emptySet(),
         impact = Impact.Affected(Severity.HIGH),
         disposition = null,
         analysis = null,
+        analyzedAt = null,
         reportFor = setOf(Release(release)),
         fixedIn = emptySet(),
+        resolutions = emptySet(),
     )
 
 class ImpactReportMessagesTest :
