@@ -11,9 +11,29 @@ and what you keep up by hand: repository settings, pinned versions, and conventi
 | [`pr-title.yaml`](../.github/workflows/pr-title.yaml)             | Pull requests, also when you edit the title                | Checks the conventional commit prefix of the PR title  |
 | [`lint-workflows.yaml`](../.github/workflows/lint-workflows.yaml) | Pull requests and pushes to `main` that change `.github/`  | Runs actionlint and zizmor                             |
 | [`release.yaml`](../.github/workflows/release.yaml)               | Version tags                                               | Publishes a release                                    |
-| [`deploy-website.yml`](../.github/workflows/deploy-website.yml)   | Releases, manual, after the security scan, `.vex/` changes | Deploys https://vulnlog.dev                            |
-| [`deploy-stage.yaml`](../.github/workflows/deploy-stage.yaml)     | Pushes to `main` that change the site, manual              | Deploys https://stage.vulnlog.dev                      |
-| [`security.yml`](../.github/workflows/security.yml)               | Weekly, manual                                             | Scans with Snyk and Trivy                              |
+| [`deploy-website.yml`](../.github/workflows/deploy-website.yml)   | Releases, manual, `vulnlog.yaml` or `.vex/` changes        | Deploys https://vulnlog.dev                            |
+| [`deploy-stage.yaml`](../.github/workflows/deploy-stage.yaml)     | Pushes to `main` that change the site, manual              | Deploys https://staging.vulnlog.dev                    |
+| [`security.yml`](../.github/workflows/security.yml)               | Weekly, manual, `vulnlog.yaml` changes                     | Scans `main` and the latest release                    |
+
+The diagram shows what starts them and where the results go. It leaves out manual runs and the PR title check.
+
+```mermaid
+flowchart LR
+    pr([Pull request]) --> checks["ci.yaml<br>lint-workflows.yaml"]
+    push([Push to main]) --> checks
+    push -->|site changes| stage[deploy-stage.yaml]
+    push -->|vulnlog.yaml or .vex/ changes| website[deploy-website.yml]
+    tag([Version tag]) --> release[release.yaml]
+    release -->|latest final version| website
+    push -->|vulnlog.yaml changes| security[security.yml]
+    week([Every Monday]) --> security
+
+    checks --> result[Checks passed or failed]
+    stage --> stagesite[staging.vulnlog.dev]
+    website --> site[vulnlog.dev]
+    release --> published["GitHub release<br>Docker image<br>Gradle plugin<br>Homebrew"]
+    security --> alerts[Security tab]
+```
 
 The workflows share these parts:
 
@@ -72,24 +92,28 @@ single manifest.
 
 ## Website deploy
 
-The deploy builds the docs from the release branches in `antora-playbook.yml`. Everything else comes from the commit
-that started it:
+Production shows the latest release. The docs, `website/`, `schema/`, and the install scripts come from its release
+branch, for example `release/0.20`. The docs of older release lines come from the other branches in
+`antora-playbook.yml`. Changes on `main` reach production with the next release. To publish one earlier, see
+[Fix the live site](Releasing.md#fix-the-live-site).
 
-- A release deploys its tag, with its version.
-- A manual deploy, the weekly refresh after the security scan, and a `.vex/` change deploy `main`. They take the
-  version from the latest GitHub release, or from `vulnlog-version` in `docs/antora.yml`.
+Only `vulnlog.yaml` and `.vex/` come from `main`, because you analyse new findings there after the release. The deploy
+generates the impact report and the changelog report from `vulnlog.yaml` with `--as-of` and the version of the release.
+They leave out fixes that haven't shipped yet. The deploy fails if `vulnlog.yaml` doesn't have the release.
 
-So a deploy outside a release also publishes the `website/`, `schema/`, and install script changes on `main`, even
-ones meant for the next release.
+A release passes its version to the deploy. Every other deploy uses the version of the latest GitHub release, and fails
+if GitHub doesn't return one.
 
 ## Staging site
 
-`deploy-stage.yaml` deploys to https://stage.vulnlog.dev on every push to `main` that changes the site, and when you
+`deploy-stage.yaml` deploys to https://staging.vulnlog.dev on every push to `main` that changes the site, and when you
 run it manually, from any branch. A branch you deploy manually stays on staging until the next deploy. It calls the
-same deploy with `stage`, which changes three things:
+same deploy with `stage`, which changes these things:
 
 - The docs come from the deployed commit, built with `antora-local-playbook.yml`, so you see the docs of the next
   release.
+- The rest of the site comes from the deployed commit too.
+- The reports are generated without `--as-of`, so they include the next release.
 - The install scripts stay off staging, so no untested install script runs from the vulnlog.dev domain.
 - The deploy uses the `stage` environment and the secrets `BUNNY_STAGE_ACCESS_KEY` and
   `BUNNY_STAGE_STORAGE_ZONE_REGION_ENDPOINT`.
@@ -98,9 +122,51 @@ Like production, staging never deletes the files the site no longer has.
 
 ## Scans
 
-`security.yml` generates the suppression files from `vulnlog.yaml` with the Vulnlog version in `VULNLOG_VERSION`, and
-runs Snyk and Trivy with them. Trivy scans the jars built from `main` and the Docker image of that version. All
-results go to code scanning in the Security tab. The website shows the reports of the last scan.
+`security.yml` scans two targets, `main` and the latest release. `vulnlog.yaml` on `main` supplies the suppression files
+for both, generated with the latest Vulnlog release.
+
+It runs on `main` every Monday, after a push that changes `vulnlog.yaml`, and when you start it manually. Each of these
+runs scans both targets. The highlighted commits show what a run scans at that time:
+
+```mermaid
+gitGraph LR:
+    commit id: "release" tag: "v0.20.0"
+    branch release/0.20
+    checkout main
+    commit id: "scan: main, 0.20.0" type: HIGHLIGHT
+    commit id: "fix"
+    checkout release/0.20
+    commit id: "same fix" tag: "v0.20.1"
+    checkout main
+    commit id: "scan: main, 0.20.1" type: HIGHLIGHT
+    commit id: "next release" tag: "v0.21.0"
+    commit id: "scan: main, 0.21.0" type: HIGHLIGHT
+```
+
+A manual run on a release branch scans only the latest release. It doesn't scan the commits on the branch, only what's
+released. GitHub uses the workflow file of the branch you start it on, so cherry-pick changes of `security.yml` to the
+newest release branch.
+
+| Target         | Scanned                                                  | Suppression files           | Severities    |
+|----------------|----------------------------------------------------------|-----------------------------|---------------|
+| Latest release | SBOMs of the CLI, container image, and plugin with Trivy | `--as-of` with that release | All           |
+| `main`         | Built jars with Trivy, dependencies with Snyk            | Without `--as-of`           | Medium and up |
+| `main`         | Built CLI jars with OWASP Dependency-Check               | Without `--as-of`           | All           |
+
+The latest release comes from GitHub, so you don't set a version after a release. All results go to code scanning in the
+Security tab, filed under the branch they belong to. The tab shows `main` unless you change the filter:
+
+- `is:open branch:main` shows what to fix or analyse before the next release.
+- `is:open branch:release/0.20` shows what's in the version users have. Use the newest release branch.
+
+Older releases aren't scanned.
+
+Dependency-Check downloads its vulnerability data on each run from a mirror of the National Vulnerability Database (NVD)
+that the project updates daily. So the scanner version stays pinned, the data stays current, and you don't need an API
+key. The scan fails if the mirror is down.
+
+Dependency-Check doesn't know the package URL (PURL) of every jar, such as `kotlin-reflect`. Write `packages: []` in the
+entry for such a finding, or the suppression doesn't match.
 
 ## Conventions
 
@@ -117,7 +183,7 @@ Dependabot doesn't bump these versions, so bump them yourself:
 - The Ubuntu version of the native builds, `ubuntu-26.04` in `ci.yaml` and `release.yaml`, and `ubuntu-26.04-arm` in
   `ci.yaml`, when a newer LTS is out. The binaries link against the glibc of the build system, so check that they
   still run on the systems you support.
-- `VULNLOG_VERSION` in `security.yml`, after each release.
+- `owasp/dependency-check` in `security.yml`, the version and the digest, now and then.
 - actionlint in `lint-workflows.yaml`, now and then.
 - zizmor in `lint-workflows.yaml`, now and then. A new release can add audits, so expect new findings.
 
