@@ -126,6 +126,164 @@ releases:
 
 vulnerabilities:
 
+  - id: CVE-2026-145165
+    description: >-
+      domutils `removeSubsets()` takes excessive CPU time on many nodes from deeply nested or wide documents.
+    aliases: [GHSA-42h4-gpjh-8xhf]
+    releases: [0.20.0]
+    packages: ["pkg:npm/domutils@3.2.2"]
+    reports:
+      - reporter: github-dependabot
+        at: 2026-12-22
+        vuln_ids: [GHSA-42h4-gpjh-8xhf]
+    tags: [dev dependency]
+    analysis: >-
+      Only the documentation build uses domutils, through the search extension `@antora/lunr-extension`. No release artifact
+      ships it. The extension never calls `removeSubsets()`.
+    analyzed_at: 2026-12-28
+    verdict: not affected
+    justification: vulnerable code not in execute path
+    comment: >-
+      Fixed in domutils 4.1.0, with no fix for 3.x. The latest `@antora/lunr-extension` (1.0.0-alpha.13) still needs 3.x
+      through htmlparser2 9.1.
+
+  - id: CVE-2026-145168
+    description: >-
+      domutils `find()` and `findAll()` take quadratic time on deeply nested documents.
+    aliases: [GHSA-qx47-vpjg-465w]
+    releases: [0.20.0]
+    packages: ["pkg:npm/domutils@3.2.2"]
+    reports:
+      - reporter: github-dependabot
+        at: 2026-12-22
+        vuln_ids: [GHSA-qx47-vpjg-465w]
+    tags: [dev dependency]
+    analysis: >-
+      Only the documentation build uses domutils, through the search extension `@antora/lunr-extension`. No release artifact
+      ships it. The extension calls `find()`, but only on the documentation pages built from this repository. The worst case is
+      a slow documentation build.
+    analyzed_at: 2026-12-28
+    verdict: not affected
+    justification: vulnerable code cannot be controlled by adversary
+    comment: >-
+      Fixed in domutils 4.1.0, with no fix for 3.x. The latest `@antora/lunr-extension` (1.0.0-alpha.13) still needs 3.x
+      through htmlparser2 9.1.
+
+  - id: CVE-2026-145158
+    description: >-
+      domutils `compareDocumentPosition()` and `uniqueSort()` take quadratic time on deeply nested nodes.
+    aliases: [GHSA-pvqx-4ghw-x6gp]
+    releases: [0.20.0]
+    packages: ["pkg:npm/domutils@3.2.2"]
+    reports:
+      - reporter: github-dependabot
+        at: 2026-12-22
+        vuln_ids: [GHSA-pvqx-4ghw-x6gp]
+    tags: [dev dependency]
+    analysis: >-
+      Only the documentation build uses domutils, through the search extension `@antora/lunr-extension`. No release artifact
+      ships it. The extension never calls `compareDocumentPosition()` or `uniqueSort()`.
+    analyzed_at: 2026-12-28
+    verdict: not affected
+    justification: vulnerable code not in execute path
+    comment: >-
+      Fixed in domutils 4.1.0, with no fix for 3.x. The latest `@antora/lunr-extension` (1.0.0-alpha.13) still needs 3.x
+      through htmlparser2 9.1.
+
+  - id: CVE-2026-53914
+    description: >-
+      Kotlin before 2.4.20 reads build cache data unsafely, so a manipulated build cache can run code during a build.
+    releases: [0.20.0]
+    packages: ["pkg:maven/org.jetbrains.kotlin/kotlin-reflect@2.2.21"]
+    reports:
+      - reporter: dependency-check
+        at: 2026-12-20
+    tags:
+      - cli
+      - gradle plugin
+      - container
+    analysis: >-
+      Vulnlog ships the Kotlin runtime library `kotlin-reflect` 2.2.21. The flaw isn't in this library, but in the Kotlin build
+      tools. Dependency-Check reports the library because the CVE covers every Kotlin version before 2.4.20.
+    analyzed_at: 2026-12-20
+    verdict: not affected
+    justification: vulnerable code not present
+    comment: Dependency-Check finds no PURL for this jar, so it ignores the suppression and still reports the finding.
+
+  - id: CVE-2026-38755
+    description: A script with endlessly recursive functions crashes the BusyBox shell `ash`.
+    releases: [0.20.0]
+    packages:
+      - "pkg:apk/alpine/busybox@1.38.0-r9"
+      - "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+      - "pkg:apk/alpine/ssl_client@1.38.0-r9"
+    reports:
+      - reporter: trivy
+        at: 2026-12-20
+    tags: [container]
+    analysis: >-
+      The image starts Vulnlog directly, without a shell. A shell runs only if you replace the entrypoint, as in the GitLab CI
+      guide. It then runs the script of your own pipeline. Only the script itself can trigger the flaw, not the data it
+      processes. The worst case is a failed job.
+    analyzed_at: 2026-12-20
+    verdict: not affected
+    justification: vulnerable code cannot be controlled by adversary
+    comment: Alpine 3.25 fixes it in BusyBox 1.38.0-r13. No Alpine base image includes that version yet.
+
+  - id: CVE-2026-38753
+    description: A crafted AWK script crashes the BusyBox `awk` command.
+    releases: [0.20.0]
+    packages:
+      - "pkg:apk/alpine/busybox@1.38.0-r9"
+      - "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+      - "pkg:apk/alpine/ssl_client@1.38.0-r9"
+    reports:
+      - reporter: trivy
+        at: 2026-12-20
+    tags: [container]
+    analysis: "`awk` is part of the Alpine base image. Vulnlog doesn't use it and starts no other programs."
+    analyzed_at: 2026-12-20
+    verdict: not affected
+    justification: vulnerable code not in execute path
+    comment: Alpine 3.25 fixes it in BusyBox 1.38.0-r10. No Alpine base image includes that version yet.
+
+  - id: CVE-2025-60876
+    description: >-
+      BusyBox `wget` accepts control characters in a URL, so a crafted URL can add headers to the HTTP request.
+    releases: [0.20.0]
+    packages:
+      - "pkg:apk/alpine/busybox@1.38.0-r9"
+      - "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+      - "pkg:apk/alpine/ssl_client@1.38.0-r9"
+    reports:
+      - reporter: trivy
+        at: 2026-12-20
+    tags: [container]
+    analysis: >-
+      `wget` is part of the Alpine base image. Vulnlog doesn't use it, starts no other programs, and works offline.
+    analyzed_at: 2026-12-20
+    verdict: not affected
+    justification: vulnerable code not in execute path
+    comment: Alpine 3.25 fixes it in BusyBox 1.38.0-r11. No Alpine base image includes that version yet.
+
+  - id: CVE-2026-124747
+    description: A malicious FTP server can crash BusyBox `wget` or run code in it when `wget` resumes a download.
+    releases: [0.20.0]
+    packages:
+      - "pkg:apk/alpine/busybox@1.38.0-r9"
+      - "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+      - "pkg:apk/alpine/ssl_client@1.38.0-r9"
+    reports:
+      - reporter: trivy
+        at: 2026-12-18
+    tags: [container]
+    analysis: >-
+      `wget` is part of the Alpine base image. Vulnlog doesn't use it, starts no other programs, and works offline.
+    analyzed_at: 2026-12-20
+    verdict: not affected
+    justification: vulnerable code not in execute path
+    comment: Alpine 3.25 fixes it in BusyBox 1.38.0-r12. No Alpine base image includes that version yet.
+
   - id: CVE-2026-38754
     description: >-
       A heap overflow in `ifsbreakup()` of the BusyBox `ash` shell lets crafted input crash the shell during word splitting.
@@ -1286,8 +1444,9 @@ vulnerabilities:
     tags: [dev dependency]
     analysis: Logback is a ktlint configuration dependency and not part of the application.
     analyzed_at: 2026-04-06
-    verdict: risk acceptable
+    verdict: affected
     severity: low
+    disposition: wont fix
     resolution:
       in: 0.12.0
       at: 2026-04-07
@@ -1305,8 +1464,9 @@ vulnerabilities:
     tags: [dev dependency]
     analysis: Old kotlin-stdlib is a transitive dependency of ktlint configuration.
     analyzed_at: 2026-04-07
-    verdict: risk acceptable
+    verdict: affected
     severity: low
+    disposition: wont fix
     resolution:
       in: 0.12.0
       at: 2026-04-07
@@ -1332,8 +1492,9 @@ vulnerabilities:
     tags: [dev dependency]
     analysis: Logback is a ktlint configuration dependency and not part of the application.
     analyzed_at: 2026-04-06
-    verdict: risk acceptable
+    verdict: affected
     severity: low
+    disposition: wont fix
     resolution:
       in: 0.12.0
       at: 2026-04-07
@@ -1355,8 +1516,9 @@ vulnerabilities:
     tags: [dev dependency]
     analysis: Logback is a ktlint configuration dependency and not part of the application.
     analyzed_at: 2026-04-07
-    verdict: risk acceptable
+    verdict: affected
     severity: low
+    disposition: wont fix
     resolution:
       in: 0.17.0
       at: 2026-08-18
@@ -1384,8 +1546,9 @@ vulnerabilities:
     tags: [dev dependency]
     analysis: Logback is a ktlint configuration dependency and not part of the application.
     analyzed_at: 2026-04-07
-    verdict: risk acceptable
+    verdict: affected
     severity: low
+    disposition: wont fix
     resolution:
       in: 0.17.0
       at: 2026-08-18
@@ -1409,8 +1572,9 @@ vulnerabilities:
     tags: [dev dependency]
     analysis: Logback is a ktlint configuration dependency and not part of the application.
     analyzed_at: 2026-04-06
-    verdict: risk acceptable
+    verdict: affected
     severity: low
+    disposition: wont fix
     resolution:
       in: 0.17.0
       at: 2026-08-18
@@ -1434,8 +1598,9 @@ vulnerabilities:
     tags: [dev dependency]
     analysis: Logback is a ktlint configuration dependency and not part of the application.
     analyzed_at: 2026-04-06
-    verdict: risk acceptable
+    verdict: affected
     severity: low
+    disposition: wont fix
     resolution:
       in: 0.17.0
       at: 2026-08-18

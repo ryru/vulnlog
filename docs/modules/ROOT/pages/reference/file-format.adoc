@@ -118,7 +118,7 @@ See xref:reference/tags.adoc[Tags].
 | Yes
 | None
 | The releases this file tracks.
-`vulnlog init` starts with an empty list.
+`vulnlog init` starts with an empty list, unless you pass `--demo`.
 Each entry refers to releases from this list.
 See xref:reference/project-and-releases.adoc[Project and releases].
 
@@ -152,7 +152,7 @@ See xref:reference/cli-fmt.adoc[vulnlog fmt].
 
 == Examples
 
-`vulnlog init` writes the smallest file that the CLI accepts:
+The smallest file that the CLI accepts, as `vulnlog init` writes it:
 
 [source,yaml]
 ----
